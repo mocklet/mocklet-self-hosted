@@ -14,24 +14,34 @@ guides), which are licensed under the Apache License 2.0, nor to the Mocklet CLI
 and integrations, which carry their own licenses.
 
 The Software is licensed by [TO CONFIRM: licensor legal name and address] (**Licensor**, "we").
-By downloading, installing or using the Software you (**Licensee**, "you") agree to this license
-on behalf of yourself and the organization you represent. If you do not agree, do not use
-the Software.
+The **Licensee** ("you") is the organization on whose behalf the Software is downloaded,
+installed or used, or the individual if they use it for themselves. By downloading,
+installing or using the Software, the person doing so confirms that they have authority to
+accept this license for that organization. If you do not agree, or have no such authority,
+do not use the Software.
 
 ## 1. License grant
 
 Subject to this license, Licensor grants you a free of charge, non-exclusive,
-non-transferable, non-sublicensable, worldwide license to:
+non-transferable (except as permitted in section 11.4), non-sublicensable, worldwide license to:
 
 1. install and run any number of copies of the Software on infrastructure that you own or
    control, or that a hosting provider operates on your behalf;
 2. use the Software for the internal purposes of your organization, including development,
    testing and continuous integration of your own and your clients' software;
-3. make copies of the unmodified Software only as needed for the uses above, including
-   backups and internal container registry mirrors.
+3. make copies of the Software as needed for the uses above, including backups and internal
+   container registry mirrors;
+4. build derived container images for your internal use that add files or settings on top of
+   the Software (for example, corporate CA certificates, configuration or monitoring agents)
+   without changing the Software's own files;
+5. redistribute unmodified official images of the Software, together with this license, for
+   example to a partner who runs Mocklet for its own internal purposes; each recipient is
+   licensed directly by Licensor under this license.
 
-Your employees and contractors may use the Software on your behalf. You are responsible
-for their compliance with this license.
+Your employees, and contractors or hosting providers acting solely on your behalf and under
+your direction, may install, operate and use the Software for you, and you may give them
+copies for that purpose. They get no rights of their own to use the Software or to offer it
+to others. You are responsible for their compliance with this license.
 
 ## 2. Restrictions
 
@@ -41,18 +51,16 @@ You may not:
 2. provide the Software, or functionality substantially derived from it, to third parties
    as a hosted or managed service (for example, offering mock servers based on the Software
    to customers who are not part of your organization);
-3. distribute the Software, or images containing it, outside your organization, whether
-   modified or unmodified. Point third parties to the official distribution channels instead;
-4. modify, adapt or create derivative works of the Software, except configuration through
-   documented settings, environment variables and files;
+3. distribute modified copies of the Software, or derived images built under section 1.4,
+   outside your organization (except to contractors and hosting providers acting for you);
+4. modify, patch or adapt the Software's own files (binaries, web UI assets, bundled
+   notices), except as described in section 1.4 and through documented settings,
+   environment variables and files;
 5. reverse engineer, decompile or disassemble the Software, except to the extent that
    applicable law expressly permits this despite this restriction;
 6. remove or alter any license, copyright or other proprietary notices, including the
    third-party notices shipped with the Software;
 7. circumvent any technical limitation of the Software, or use it in violation of applicable law.
-
-A service provider (for example, a consultancy) may run the Software for one customer's
-internal purposes on that customer's behalf; the customer is then the Licensee. [TO CONFIRM: keep or drop this clarification]
 
 ## 3. Third-party components
 
@@ -65,11 +73,13 @@ locations listed in that file.
 
 ## 4. Data and telemetry
 
-The Software checks for new releases once a day and may send anonymous telemetry only when
-an administrator turns it on. What is sent and how to turn it off is described at
+By default the Software checks for new releases once a day; this request carries the
+Software version and install method but no installation identifier. Telemetry, which
+includes a random installation identifier and installation statistics, is sent only if an
+administrator turns it on. What is sent and how to turn each of these off is described at
 [TO CONFIRM: https://mocklet.io/docs/self-host/telemetry]. Apart from that, the Software
-does not send your data to Licensor. You are the controller of all data you process with the
-Software.
+does not send data you process with it to Licensor. You are responsible for meeting the
+data protection obligations that apply to the data you process with the Software.
 
 ## 5. Ownership and feedback
 

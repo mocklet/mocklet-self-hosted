@@ -1,16 +1,10 @@
----
-name: Bug report
-about: Something does not work in a self-hosted installation
-labels: bug
----
-
 ## What happened
 
 <!-- What did you do, what did you expect, what happened instead? -->
 
 ## Environment
 
-- Mocklet version (`docker run --rm keystr0ke/mocklet-server version` or Admin → About):
+- Mocklet version (the image tag or digest you deploy, or Admin → About):
 - Install method: Docker Compose / Helm / Nomad / other
 - Platform (OS, Kubernetes or Nomad version, cloud):
 - MySQL version, Redis yes/no:

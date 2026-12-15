@@ -10,10 +10,13 @@ license_ready_for_release:
   script:
     - |
       set -eu
-      if grep -nE '\[TO CONFIRM|DRAFT' EULA.md; then
-        echo "EULA.md still contains draft markers; resolve them before tagging a release." >&2
-        exit 1
-      fi
+      rc=0
+      grep -niE '\[to confirm|draft' EULA.md || rc=$?
+      case "$rc" in
+        0) echo "EULA.md still contains draft markers; resolve them before tagging a release." >&2; exit 1 ;;
+        1) echo "EULA.md has no draft markers." ;;
+        *) echo "grep failed with exit code $rc" >&2; exit 1 ;;
+      esac
 
 repository_files:
   stage: check
@@ -27,7 +30,10 @@ repository_files:
       done
       grep -q 'Apache License' LICENSE
       grep -q 'Version 2.0, January 2004' LICENSE
-      # GitLab and GitHub issue templates must stay identical.
+      # GitLab and GitHub issue templates must have the same body; GitHub's copy
+      # additionally starts with YAML front matter, which GitLab would show as text.
       for t in bug_report.md feature_request.md; do
-        cmp ".gitlab/issue_templates/$t" ".github/ISSUE_TEMPLATE/$t"
+        awk 'NR==1 && $0=="---" {fm=1; next} fm && $0=="---" {fm=0; skip=1; next} fm {next} skip && $0=="" {skip=0; next} {skip=0; print}' \
+          ".github/ISSUE_TEMPLATE/$t" > "/tmp/$t"
+        cmp ".gitlab/issue_templates/$t" "/tmp/$t"
       done
