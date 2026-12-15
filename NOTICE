@@ -1,0 +1,8 @@
+Mocklet self-hosted deployment files
+Copyright 2026 Mocklet
+
+This product includes deployment files, examples and documentation licensed under the
+Apache License, Version 2.0 (see LICENSE).
+
+The Mocklet server container images that these files deploy are not part of this
+repository and are licensed separately under the Mocklet Self-Hosted License (see EULA.md).

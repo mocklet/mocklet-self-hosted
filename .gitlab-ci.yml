@@ -1,0 +1,33 @@
+stages:
+  - check
+
+# Fails a release tag while the server license is still a draft.
+license_ready_for_release:
+  stage: check
+  image: alpine:3.22
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/'
+  script:
+    - |
+      set -eu
+      if grep -nE '\[TO CONFIRM|DRAFT' EULA.md; then
+        echo "EULA.md still contains draft markers; resolve them before tagging a release." >&2
+        exit 1
+      fi
+
+repository_files:
+  stage: check
+  image: alpine:3.22
+  script:
+    - |
+      set -eu
+      for f in LICENSE NOTICE EULA.md README.md CONTRIBUTING.md \
+               .gitlab/issue_templates/bug_report.md .github/ISSUE_TEMPLATE/bug_report.md; do
+        test -s "$f" || { echo "missing $f" >&2; exit 1; }
+      done
+      grep -q 'Apache License' LICENSE
+      grep -q 'Version 2.0, January 2004' LICENSE
+      # GitLab and GitHub issue templates must stay identical.
+      for t in bug_report.md feature_request.md; do
+        cmp ".gitlab/issue_templates/$t" ".github/ISSUE_TEMPLATE/$t"
+      done

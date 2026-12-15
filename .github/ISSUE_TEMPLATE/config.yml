@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Main repository on GitLab
+    url: https://gitlab.com/keystr0ke/mocklet-self-hosted/-/issues
+    about: This GitHub repository is a mirror. Issues are welcome in both places.
