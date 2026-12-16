@@ -18,7 +18,9 @@ The first release will announce the image names on Docker Hub and GHCR.
 | `MOCKLET_MOCK_DOMAIN` | `MOCKLET_DOMAIN` | Suffix for mock hosts, without `*.`. |
 | `APP_PUBLIC_URL` | `https://<domain>` | Public web origin for links and Google sign-in. |
 | `MOCKLET_SUBNET` | `172.30.0.0/24` | Compose network for Mocklet and the proxy. MySQL and Redis use a separate internal network. |
-| `MOCKLET_TRUSTED_PROXIES` | `MOCKLET_SUBNET` | IPs or CIDRs trusted for forwarded headers. Narrow this for a [host proxy](reverse-proxy.md). An empty value disables trust. |
+| `MOCKLET_IP_RANGE` | `172.30.0.0/25` | [Automatic allocation range](https://docs.docker.com/reference/compose-file/networks/#ipam) within `MOCKLET_SUBNET`. |
+| `MOCKLET_CADDY_IP` | `172.30.0.254` | Fixed Caddy IPv4 address inside `MOCKLET_SUBNET` and outside `MOCKLET_IP_RANGE`. |
+| `MOCKLET_TRUSTED_PROXIES` | `MOCKLET_CADDY_IP/32` | Trust only Caddy for forwarded headers by default. For a [host proxy](reverse-proxy.md), set the proxy's source IP or bridge gateway as a `/32`. An empty value disables trust. |
 | `MYSQL_ROOT_PASSWORD` | Generated | Initializes MySQL root access. |
 | `MYSQL_DATABASE`, `MYSQL_USER` | Fixed at `mocklet` | Database and application account created at first start. |
 | `MYSQL_PASSWORD` | Generated | Initializes the `mocklet` database user. |
@@ -44,19 +46,35 @@ in `.env` alone cannot rotate existing credentials.
 | `CADDY_DNS_PROVIDER` | `cloudflare` | Provider name in the Caddyfile. |
 | `CADDY_DNS_TOKEN` | Empty | Zone-scoped token for DNS-01 issuance and renewal. |
 
-To change providers, select the matching module and name. Adjust the `dns` directive
-and Caddy environment if the provider needs other credentials. Rebuild with
-`docker compose --profile caddy up -d --build`. Supply credentials only at runtime.
+To change providers, select the matching module and name. If the provider needs
+multiple credentials, edit the `dns` line in `compose/caddy/Caddyfile` to match
+its syntax. Pass each variable through the `caddy` service's `environment` in
+`docker-compose.yml`. Supply credentials only at runtime. Rebuild after changing
+the module with `docker compose --profile caddy up -d --build`.
+
+## Upgrades
+
+[Back up first](compose.md#back-up), update the deployment files and set
+`MOCKLET_VERSION` to the new tag. Run `docker compose pull mysql mocklet` and,
+for bundled Redis, `docker compose --profile redis pull redis`. For bundled Caddy,
+refresh the base images with `docker compose --profile caddy build --pull caddy`.
+Run `docker compose up -d` with your original profiles and follow the
+[upgrade checks](compose.md#upgrade). Migrations run automatically.
 
 ## First administrator
 
 | Variable | Default | Purpose |
 |---|---|---|
+| `MOCKLET_SETUP` | `on` | Set `off` to disable the first-run wizard. On a fresh install with the wizard off, configure `EMAIL_PROVIDER` explicitly. Use `none` to disable delivery. |
+| `MOCKLET_SETUP_TOKEN` | Generated | Choose a private token of at least 32 characters after trimming whitespace. Mocklet never logs a supplied token. |
 | `MOCKLET_ADMIN_EMAIL` | Unset | Administrator mailbox you control. |
 | `MOCKLET_ADMIN_PASSWORD` | Unset | Initial password for a new administrator. |
 
-Leave both unset for the [setup wizard](compose.md#configure-and-start).
-Set both to provision the administrator at startup.
+For the [setup wizard](compose.md#configure-and-start), leave the admin email and
+password unset. Mocklet logs the generated token on each start while setup is
+pending unless you supply `MOCKLET_SETUP_TOKEN`.
+
+Set both `MOCKLET_ADMIN_EMAIL` and `MOCKLET_ADMIN_PASSWORD` to provision the administrator at startup.
 An existing account at that address gains administrator rights and keeps its
 password. Remove both variables after provisioning and recreate the container
 to prevent automatic promotion on later starts.
@@ -73,10 +91,16 @@ restore the saved value or, if none exists, the default.
 | Email | `EMAIL_PROVIDER`, `EMAIL_FROM`, `EMAIL_API_KEY` | Choose `smtp`, `resend` or `none`. Sign-up and password reset need email delivery. |
 | SMTP | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_TLS` | Use `starttls` or `tls` with credentials. |
 | Registration | `SIGNUP_ENABLED`, `ALLOWED_EMAIL_DOMAINS` | Control password sign-up. The comma-separated domain list also limits Google sign-in. |
-| Google sign-in | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | The redirect URL (`GOOGLE_REDIRECT_URL`) is configured only through the environment. |
+| Google sign-in | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URL` | Environment credentials require an absolute HTTPS redirect URL. |
 | Telemetry | `MOCKLET_TELEMETRY` | `off` by default, also `minimal` or `extended`. |
 | Update check | `MOCKLET_UPDATE_CHECK` | `on` by default, or `off`. |
 | Disable both | `DO_NOT_TRACK` | Set to `1` to force [telemetry and update checks](telemetry.md) off. |
+
+When you set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the environment,
+`GOOGLE_REDIRECT_URL` is required. Use your hostname in the absolute HTTPS URL
+`https://mocklet.example.com/api/v1/auth/google/callback`. If you configure the
+credentials in **Administration**, that page shows the redirect URI. Register
+the exact URI with your Google OAuth client.
 
 Changing the email provider or SMTP destination clears saved credentials unless
 you supply new ones. Environment-provided secrets also lock the connection settings.

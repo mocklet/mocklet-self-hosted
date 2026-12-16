@@ -12,7 +12,8 @@ and [security reporting policy](../SECURITY.md).
 
 ## Supported Compose environment
 
-- Docker Engine 24 or later with Docker Compose v2 (`docker compose`)
+- Docker Engine 24 or later with [Docker Compose v2.20.2](https://github.com/docker/compose/releases/tag/v2.20.2)
+  or later for the optional Redis dependency
 - MySQL 8.4 LTS
 - A single Mocklet replica running all roles on one VM
 

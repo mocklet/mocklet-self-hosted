@@ -44,6 +44,8 @@ compose_config:
   script:
     - cp compose/.env.example compose/.env
     - docker compose -f compose/docker-compose.yml config --quiet
+    - docker compose -f compose/docker-compose.yml --profile caddy config --quiet
+    - docker compose -f compose/docker-compose.yml --profile redis config --quiet
     - docker compose -f compose/docker-compose.yml --profile caddy --profile redis config --quiet
 
 shellcheck:
@@ -52,6 +54,9 @@ shellcheck:
   script:
     - shellcheck compose/scripts/*.sh
 
+# Docker-in-Docker requires a privileged runner. Set MOCKLET_IMAGE to a repository
+# without a tag (registry ports are fine) and MOCKLET_VERSION to the tag (default latest).
+# For private images, set all three registry variables and mask the password in GitLab.
 compose_smoke:
   stage: check
   image: docker:28-cli
@@ -66,6 +71,22 @@ compose_smoke:
   rules:
     - if: '$MOCKLET_IMAGE'
   script:
+    - |
+      set +x
+      set -eu
+      case "${MOCKLET_IMAGE##*/}" in
+        *:*) echo "MOCKLET_IMAGE must be a repository without a tag. Set the tag in MOCKLET_VERSION." >&2; exit 1 ;;
+      esac
+      if [ -n "${MOCKLET_REGISTRY:-}${MOCKLET_REGISTRY_USER:-}${MOCKLET_REGISTRY_PASSWORD:-}" ]; then
+        : "${MOCKLET_REGISTRY:?Set MOCKLET_REGISTRY for registry login}"
+        : "${MOCKLET_REGISTRY_USER:?Set MOCKLET_REGISTRY_USER for registry login}"
+        : "${MOCKLET_REGISTRY_PASSWORD:?Set MOCKLET_REGISTRY_PASSWORD for registry login}"
+        if ! printf '%s\n' "$MOCKLET_REGISTRY_PASSWORD" |
+          docker login "$MOCKLET_REGISTRY" --username "$MOCKLET_REGISTRY_USER" --password-stdin >/dev/null 2>&1; then
+          echo "Docker registry login failed. Check the registry and credentials." >&2
+          exit 1
+        fi
+      fi
     - apk add --no-cache openssl jq
     - cd compose
     - ./scripts/init-env.sh

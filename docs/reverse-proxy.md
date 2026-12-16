@@ -18,7 +18,8 @@ Preserve `Host` for routing. At the public edge, replace client-supplied forward
 headers with `X-Forwarded-For` set to the client IP and `X-Forwarded-Proto` set to
 `https`. Mocklet needs no WebSocket configuration.
 
-Set `MOCKLET_TRUSTED_PROXIES` in `.env` to the proxy's source IP as seen by Mocklet.
+Mocklet trusts only the bundled Caddy IP by default. For your own proxy, set
+`MOCKLET_TRUSTED_PROXIES` in `.env` to the proxy's source IP as seen by Mocklet.
 Docker usually presents the bridge gateway for a proxy on the host. Inspect the
 default project's network to find that gateway.
 
@@ -27,23 +28,31 @@ docker network inspect mocklet_default --format '{{(index .IPAM.Config 0).Gatewa
 ```
 
 For example, use `MOCKLET_TRUSTED_PROXIES=172.30.0.1/32` if that is the observed
-address. Use comma-separated CIDRs for multiple trusted hops. Never trust all
-clients. Limit local access to port 8080 to trusted processes. Apply changes with
+address. Use comma-separated CIDRs for multiple trusted hops. Other host processes
+can share the same gateway address, so limit local access to port 8080 to trusted
+processes. Apply changes with
 `docker compose up -d`.
 
 ## nginx
 
-Put this server block in the `http` context. Set your own certificate paths and
-allow enough space for HAR uploads. The [proxy headers](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_set_header)
+Put both server blocks in the `http` context. Set your own certificate paths.
+The 110 MiB request limit matches Mocklet's limit for HAR uploads.
+The [proxy headers](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_set_header)
 below assume nginx receives requests directly from clients.
 
 ```nginx
+server {
+    listen 80;
+    server_name mocklet.example.com *.mocklet.example.com;
+    return 308 https://$host$request_uri;
+}
+
 server {
     listen 443 ssl;
     server_name mocklet.example.com *.mocklet.example.com;
     ssl_certificate /etc/ssl/mocklet/fullchain.pem;
     ssl_certificate_key /etc/ssl/mocklet/privkey.pem;
-    client_max_body_size 100m;
+    client_max_body_size 110m;
 
     location / {
         proxy_set_header Host $host;
@@ -87,6 +96,8 @@ http:
 Use a Caddy build with the [Cloudflare module](https://github.com/caddy-dns/cloudflare)
 and supply `CADDY_DNS_TOKEN` to the **host Caddy process**. Caddy manages DNS-01
 and [sets the forwarding headers](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#defaults).
+If your DNS provider requires several credentials, edit the `dns` line to match
+its module's syntax and supply all credentials to the host process.
 
 ```caddyfile
 mocklet.example.com, *.mocklet.example.com {

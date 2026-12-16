@@ -6,12 +6,13 @@ Choose the bundled Caddy proxy below or [use your own reverse proxy](reverse-pro
 
 ## Prepare the VM
 
-- Install [Docker Engine](https://docs.docker.com/engine/install/) 24+ with the Compose v2
+- Install [Docker Engine](https://docs.docker.com/engine/install/) 24+ with the Compose v2.20.2+
   plugin, OpenSSL, Git and curl. Check `docker compose version` and `docker info`.
 - Pick a public hostname such as `mocklet.example.com`. Create A records for
   `mocklet.example.com` and `*.mocklet.example.com` pointing to the VM. Add matching
   AAAA records only if the proxy is reachable over IPv6.
-- Allow inbound TCP 80 and 443 to the proxy. Restrict SSH to administrators. Block external
+- Allow inbound TCP 80 and 443 to the proxy and UDP 443 for HTTP/3 with Caddy.
+  Restrict SSH to administrators. Block external
   access to 8080, 3306 and 6379. On Engine versions before 28, also isolate the VM from
   untrusted peers on the same LAN because of [Docker's localhost publishing limitation](https://docs.docker.com/engine/network/port-publishing/).
 - For Caddy, allow outbound access to the registries, Go modules, your DNS provider and
@@ -38,14 +39,20 @@ cd mocklet-self-hosted/compose
 ./scripts/init-env.sh
 ```
 
-Run the rest of the commands from `compose/`. The script creates a private `.env`,
+Run the rest of the commands from `compose/`. **Omit `--profile caddy` when you use
+your own proxy** and skip commands that target Caddy itself. This also applies to
+restore, upgrade and uninstall.
+
+The script creates a private `.env`,
 generates the signing key, encryption key and two database passwords, and preserves
 existing values on reruns. Keep an encrypted backup of this file.
 
 Edit `.env`. Set `MOCKLET_DOMAIN` to your hostname, `MOCKLET_IMAGE` to the published
 repository without a tag, `MOCKLET_VERSION` to the release tag and `CADDY_DNS_TOKEN`
-to your DNS token. Check that `MOCKLET_SUBNET` is free on the VM. For a provider other
-than Cloudflare, see [Caddy settings](configuration.md#caddy).
+to your DNS token. Check that `MOCKLET_SUBNET` is free on the VM. If you change it,
+move both `MOCKLET_IP_RANGE` and `MOCKLET_CADDY_IP` into the new subnet. Keep Caddy's
+address outside the automatic range. For a provider other than Cloudflare, see
+[Caddy settings](configuration.md#caddy).
 
 ```sh
 docker compose --profile caddy up -d
@@ -54,9 +61,13 @@ docker compose logs mocklet | grep -i "setup token"
 ```
 
 The first start builds Caddy, initializes MySQL and runs migrations automatically.
-Caddy connects to `mocklet:8080` on the Compose network. The host binding stays
-on `127.0.0.1:8080` with either proxy choice. Wait for the certificate to be
-issued and keep the token private. Open
+Caddy connects to `mocklet:8080` on the Compose network. By default, Mocklet trusts
+forwarded headers only from Caddy's fixed IP. The `127.0.0.1:8080` binding stays
+available for host proxies with either profile. With Caddy, requests through that
+binding cannot supply trusted headers. For a [host proxy](reverse-proxy.md), set
+`MOCKLET_TRUSTED_PROXIES` to its source address, usually the bridge gateway.
+
+Wait for the certificate to be issued and keep the token private. Open
 `https://mocklet.example.com/setup` using your hostname, enter the token and create
 the first administrator. Choose email delivery, sign-up, Google sign-in and telemetry
 settings in the wizard or later in **Administration**. To provision an administrator
@@ -88,8 +99,8 @@ routing. This Compose file is for a single VM.
 
 To use the included Redis, set `MOCKLET_REDIS=on`, keep `REDIS_ADDR=redis:6379`
 and run `docker compose --profile caddy --profile redis up -d`. The profile starts
-Redis and the setting tells Mocklet to use it. Keep the same profiles on subsequent
-commands. Omit `--profile caddy` throughout if you use your own proxy.
+Redis and checks it with `redis-cli ping` before Mocklet starts. The setting tells
+Mocklet to use it. Include `--profile redis` on subsequent `up`, `ps` and `down` commands.
 
 ## Back up
 
@@ -107,7 +118,7 @@ backup="$HOME/mocklet-$(date -u +%Y%m%dT%H%M%SZ)"
   docker compose stop mocklet
   trap 'docker compose start mocklet' EXIT
   docker compose exec -T mysql sh -c '
-    MYSQL_PWD="$MYSQL_PASSWORD" mysqldump -u "$MYSQL_USER" --single-transaction \
+    mysqldump -u "$MYSQL_USER" --password="$MYSQL_PASSWORD" --single-transaction \
       --no-tablespaces --set-gtid-purged=OFF "$MYSQL_DATABASE"
   ' > "$backup/mysql.sql"
   docker compose run --rm --no-deps -T --entrypoint tar mocklet -C /data -czf - . \
@@ -125,7 +136,8 @@ saved credentials must be entered again.
 Use a fresh VM or an empty Compose project with the original release and **empty volumes**.
 Copy the decrypted backup to a private directory. Set `backup` to that directory.
 Restore the database and files before starting Mocklet. The server image runs the
-archive tool as UID 1000, the owner of `/data`.
+archive tool as UID 1000, the owner of `/data`. On the final `up` command, omit
+`--profile caddy` when you use your own proxy and add `--profile redis` if you use Redis.
 
 ```sh
 (
@@ -135,7 +147,7 @@ archive tool as UID 1000, the owner of `/data`.
   chmod 600 .env
   docker compose up -d --wait mysql
   docker compose exec -T mysql sh -c '
-    MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"
+    mysql -u "$MYSQL_USER" --password="$MYSQL_PASSWORD" "$MYSQL_DATABASE"
   ' < "$backup/mysql.sql"
   docker compose run --rm --no-deps -T --entrypoint tar mocklet -C /data -xzf - \
     < "$backup/data.tar.gz"
@@ -151,9 +163,18 @@ with the restored DNS token.
 [Back up](#back-up) first. Read the release notes, update the deployment files and
 `MOCKLET_VERSION` in `.env`, and compare new options in `.env.example`. Keep your keys.
 
+If the network's subnet or automatic IP range changes, run
+`docker compose --profile caddy down` with your active profiles before restarting
+to recreate the network. Leave off `-v` to preserve the data volumes.
+
+Pull Redis only if you use the bundled service. In that case also add `--profile redis`
+to `up` and `ps`. With your own proxy, skip the Caddy build and omit `--profile caddy`.
+
 ```sh
 docker compose pull mysql mocklet
-docker compose --profile caddy up -d --build
+docker compose --profile redis pull redis      # only with bundled Redis
+docker compose --profile caddy build --pull caddy
+docker compose --profile caddy up -d
 docker compose --profile caddy ps
 ```
 
@@ -176,7 +197,7 @@ to erase the installation. Revoke the DNS token and securely remove `.env` when 
 | Mocklet fails to start | Check `docker compose logs mocklet` for migration or key errors. Check for subnet overlaps and port conflicts. |
 | Certificate errors | Check both DNS records and `docker compose --profile caddy logs caddy`. Verify token permissions and DNS propagation. |
 | Mocks return 404 | Verify the wildcard, one-label hostname and original `Host` header. The API and app aliases take priority. |
-| No setup token | Check `/api/v1/auth/setup/status`. Setup closes once an administrator exists. While pending, `docker compose restart mocklet` logs the generated token again. |
+| No setup token | Check `/api/v1/auth/setup/status`. Setup closes once an administrator exists. While pending, `docker compose restart mocklet` logs the generated token again. If you set `MOCKLET_SETUP_TOKEN`, use that value directly. |
 | HAR storage unavailable | Check that `/data` is mounted and writable by UID 1000, especially after restoring files. |
 
 Redact credentials, tokens and private data before sharing logs. Rendered Compose

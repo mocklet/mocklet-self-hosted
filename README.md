@@ -22,8 +22,9 @@ Releases are tagged `vX.Y.Z`, in step with the `mocklet-server` image version.
 The first release will announce the image names on Docker Hub and GHCR. Until then,
 `mocklet/mocklet-server` is a placeholder.
 
-Start in the repository root on a VM with Docker Engine 24+, Compose v2 and OpenSSL.
+Start in the repository root on a VM with Docker Engine 24+, Compose v2.20.2+ and OpenSSL.
 Point your domain and its wildcard at the VM and open TCP ports 80 and 443.
+Open UDP port 443 for HTTP/3.
 In the editor, set `MOCKLET_DOMAIN`, the [scoped Cloudflare DNS token](docs/compose.md#prepare-the-vm)
 (`CADDY_DNS_TOKEN`), and `MOCKLET_IMAGE` and `MOCKLET_VERSION` from the release notes.
 
