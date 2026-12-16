@@ -28,7 +28,7 @@ Choose a mode in the setup wizard or **Administration → Telemetry**.
 
 | Usage field | Possible values |
 |---|---|
-| `users` | `1`, `2-10`, `11-50`, `51-200`, `201+` |
+| `users` | `0`, `1`, `2-10`, `11-50`, `51-200`, `201+` |
 | `workspaces` | `0`, `1-5`, `6-20`, `21+` |
 | `active_mocks` | `0`, `1-10`, `11-100`, `101-1000`, `1001+` |
 | `runtime_requests_per_day` | `0`, `1-1k`, `1k-10k`, `10k-100k`, `100k+` |
