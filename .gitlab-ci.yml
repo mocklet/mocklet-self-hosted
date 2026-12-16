@@ -51,7 +51,11 @@ compose_config:
     - docker compose -f compose/docker-compose.yml --profile caddy --profile redis config --quiet
     - cp compose/runner/.env.example compose/runner/.env
     # The runner refuses to start without a token: config must fail while it is empty.
-    - "! docker compose -f compose/runner/docker-compose.yml config --quiet 2>/dev/null"
+    - |
+      if docker compose -f compose/runner/docker-compose.yml config --quiet 2>/dev/null; then
+        echo "compose/runner must refuse to start without MOCKLET_RUNNER_TOKEN" >&2
+        exit 1
+      fi
     - sed -i 's/^MOCKLET_RUNNER_TOKEN=$/MOCKLET_RUNNER_TOKEN=mrt_ci_example/' compose/runner/.env
     - docker compose -f compose/runner/docker-compose.yml config --quiet
 
@@ -197,7 +201,10 @@ helm_lint:
       runner_fail "no runner token"
       runner_fail "not a runner token" --set runner.token=mks_x
       runner_fail "http cloud URL" --set runner.token=mrt_x --set runner.cloudUrl=http://mocklet.example.com
-      runner_fail "persistent RWO cache with 2 replicas" --set runner.token=mrt_x --set cache.persistence.enabled=true --set replicaCount=2
+      runner_fail "persistent cache with 2 replicas" --set runner.token=mrt_x --set cache.persistence.enabled=true --set replicaCount=2
+      runner_fail "token and existingSecret" --set runner.token=mrt_x --set runner.existingSecret=s
+      runner_fail "wildcardHost with a wildcard" --set runner.token=mrt_x --set ingress.enabled=true --set 'ingress.wildcardHost=*.mocks.example.com'
+      runner_fail "persistent cache without access modes" --set runner.token=mrt_x --set cache.persistence.enabled=true --set cache.persistence.accessModes=null
       runner_fail "ingress without a host" --set runner.token=mrt_x --set ingress.enabled=true
       runner_fail "path ingress without path routing" --set runner.token=mrt_x --set ingress.enabled=true \
         --set ingress.host=mocks.example.com --set runner.pathRouting=false

@@ -16,5 +16,6 @@ Call a mock inside the cluster:
 Or by host: http{{ if .Values.ingress.tls.enabled }}s{{ end }}://<mock_id>.{{ .Values.ingress.wildcardHost }}/<path>
 {{- end }}
 
-Revoking the token in Workspace settings > Runners stops the runner at once and
-deletes its cached mocks.
+Revoking the token in Workspace settings > Runners stops the runner at its next
+sync and deletes its cached mocks. After changing an existing Secret, run
+kubectl -n {{ .Release.Namespace }} rollout restart deployment/{{ include "runner.fullname" . }}

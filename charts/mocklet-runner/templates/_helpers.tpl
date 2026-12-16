@@ -75,14 +75,23 @@ imagePullSecrets:
 {{- if and (not .Values.runner.token) (not .Values.runner.existingSecret) -}}
   {{- fail "set runner.token or runner.existingSecret: create a runner token in Workspace settings > Runners" -}}
 {{- end -}}
+{{- if and .Values.runner.token .Values.runner.existingSecret -}}
+  {{- fail "set either runner.token or runner.existingSecret, not both" -}}
+{{- end -}}
 {{- if and .Values.runner.token (not (hasPrefix "mrt_" .Values.runner.token)) -}}
   {{- fail "runner.token must be a runner token (mrt_...), not a service or personal token" -}}
 {{- end -}}
 {{- if and .Values.runner.cloudUrl (not (hasPrefix "https://" .Values.runner.cloudUrl)) -}}
   {{- fail "runner.cloudUrl must start with https://" -}}
 {{- end -}}
-{{- if and (include "runner.persistentCache" .) (gt (int .Values.replicaCount) 1) (not (has "ReadWriteMany" (.Values.cache.persistence.accessModes | default (list)))) -}}
-  {{- fail "cache.persistence with replicaCount > 1 needs a ReadWriteMany volume; or keep the per-pod emptyDir cache (cache.persistence.enabled=false)" -}}
+{{- if and (include "runner.persistentCache" .) (gt (int .Values.replicaCount) 1) -}}
+  {{- fail "cache.persistence needs replicaCount: 1 (runners must not share a cache); with more replicas keep the per-pod emptyDir cache (cache.persistence.enabled=false)" -}}
+{{- end -}}
+{{- if and (include "runner.persistentCache" .) (not .Values.cache.persistence.existingClaim) (empty .Values.cache.persistence.accessModes) -}}
+  {{- fail "cache.persistence.accessModes must not be empty" -}}
+{{- end -}}
+{{- if and .Values.ingress.enabled .Values.ingress.wildcardHost (hasPrefix "*" .Values.ingress.wildcardHost) -}}
+  {{- fail "ingress.wildcardHost is the base domain without \"*.\" (for example mocks.example.com); the chart adds the wildcard" -}}
 {{- end -}}
 {{- if and .Values.ingress.enabled (not .Values.ingress.host) (not .Values.ingress.wildcardHost) -}}
   {{- fail "ingress.enabled needs ingress.host (path routing) or ingress.wildcardHost (host routing)" -}}

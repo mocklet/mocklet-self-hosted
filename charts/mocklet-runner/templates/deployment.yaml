@@ -7,7 +7,7 @@ metadata:
     {{- include "runner.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.replicaCount }}
-  {{- if and (include "runner.persistentCache" .) (not (has "ReadWriteMany" (.Values.cache.persistence.accessModes | default (list)))) }}
+  {{- if include "runner.persistentCache" . }}
   strategy:
     type: Recreate
   {{- end }}
@@ -99,7 +99,8 @@ spec:
         - name: token
           secret:
             secretName: {{ include "runner.secretName" . }}
-            defaultMode: 0400
+            # Group-readable: the runner (uid 1000) reads it through fsGroup.
+            defaultMode: 0440
             items:
               - key: {{ include "runner.secretKey" . }}
                 path: token

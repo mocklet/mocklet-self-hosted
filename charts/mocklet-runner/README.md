@@ -22,7 +22,9 @@ helm install mocklet-runner charts/mocklet-runner -n mocks \
   --set runner.existingSecret=mocklet-runner-token
 ```
 
-`runner.token` also works, but then the token is stored in the Helm release.
+`runner.token` also works, but then the token is stored in the Helm release. Pods
+read the token at startup: after changing an existing Secret, run
+`kubectl -n mocks rollout restart deployment/mocklet-runner`.
 
 Check the runner:
 
@@ -38,7 +40,10 @@ curl http://localhost:8081/_mocklet/runner/status
 - **Through an Ingress**, set `ingress.enabled=true` and either:
   - `ingress.host: mocks.example.com` for `https://mocks.example.com/_m/<mock_id>/...`;
   - `ingress.wildcardHost: mocks.example.com` for `https://<mock_id>.mocks.example.com/...`
-    (needs a wildcard DNS record and certificate).
+    (needs a wildcard DNS record and certificate). This rule routes every path, including
+    `/health`, `/metrics` and the operator endpoints under `/_mocklet/runner/` (status,
+    sequence restart); block those at your ingress controller if the ingress is reachable
+    beyond the clients that call the mocks. The path rule (`ingress.host`) routes only `/_m/`.
 
 ## Values
 
@@ -51,14 +56,15 @@ curl http://localhost:8081/_mocklet/runner/status
 | `runner.pathRouting` | `true` | Serve mocks at `/_m/<mock_id>/...`. |
 | `replicaCount` | `1` | Replicas sync on their own; response sequences are per replica. |
 | `cache.enabled` | `true` | Disk cache of synced mocks (an `emptyDir` unless persisted). |
-| `cache.persistence.enabled` | `false` | Keep the cache on a PVC; needs one replica or a `ReadWriteMany` volume. |
+| `cache.persistence.enabled` | `false` | Keep the cache on a PVC; needs `replicaCount: 1`. |
 | `service.port` | `80` | Service port (the container listens on `8081`). |
 | `ingress.*` | disabled | See above; `ingress.tls.secretName` is required with TLS. |
 | `resources`, `nodeSelector`, `tolerations`, `affinity`, `extraEnv` | | Usual pod settings. |
 
-The pod becomes ready once the first sync (or the disk cache) gives it mocks to
-serve, and leaves the Service when its token is rejected. Liveness only checks
+The pod becomes ready after its first successful sync (or once it loads its disk
+cache), and leaves the Service when its token is rejected. Liveness only checks
 the port, because a restart does not fix a rejected token.
 
-Metrics at `/metrics` are answered only from inside the pod, so this chart has
-no ServiceMonitor.
+Prometheus metrics are served at `/metrics` on the `http` port to loopback and
+private-network clients. The chart ships no ServiceMonitor; add your own
+ServiceMonitor or PodMonitor if you scrape it.

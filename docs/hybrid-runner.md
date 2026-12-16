@@ -21,8 +21,11 @@ matters. If nothing may leave your network at all, install
   only sees the sync requests (with the runner version in `User-Agent`).
 - A copy of the synced mocks is kept on disk, so a restarted runner serves
   before the cloud answers, and keeps serving while the cloud is unreachable.
-- When the token is revoked, expires or is rejected, the runner stops serving
-  at once and deletes its local copy.
+- When the token expires, the runner stops serving at that moment, even
+  without the cloud. When the token is revoked or rejected, the runner stops
+  serving and deletes its local copy at its next sync, normally within one
+  sync interval. A runner that cannot reach the cloud keeps serving its copy
+  until the token expires, so give tokens an expiry where that matters.
 
 The runner is the regular `mocklet/mocklet` image with
 `MOCKLET_RUNTIME_SOURCE=cloud`; it needs no database, Redis or license key and
@@ -40,7 +43,8 @@ sends no telemetry.
 
 In Mocklet, open **Workspace settings → Runners**, name the runner (for example
 `ci` or `staging`), choose when the token expires and select **Create runner
-token**. Owners and editors can create and revoke runner tokens.
+token**. Owners and editors can create and revoke runner tokens. Prefer an
+expiry over "never" for runners that may lose access to the cloud.
 
 The token is shown **once**, together with a ready `docker run` command. Store it
 as a secret, like any other credential. Revoking it in the same place stops
@@ -57,8 +61,9 @@ docker run -d --name mocklet-runner --restart unless-stopped -p 8081:8081 \
   mocklet/mocklet serve --role=runtime
 ```
 
-To keep the token out of the process list and `docker inspect`, mount it as a
-file and set `MOCKLET_RUNNER_TOKEN_FILE` instead of `MOCKLET_RUNNER_TOKEN`.
+To keep the token out of `docker inspect` and your shell history, mount it as
+a file and set `MOCKLET_RUNNER_TOKEN_FILE` instead of `MOCKLET_RUNNER_TOKEN`
+(set only one of the two).
 
 ## Run with Docker Compose
 
@@ -88,7 +93,9 @@ helm install mocklet-runner charts/mocklet-runner -n mocks \
 ```
 
 Inside the cluster, mocks are then reachable at
-`http://mocklet-runner.mocks.svc/_m/<mock_id>/<path>`.
+`http://mocklet-runner.mocks.svc/_m/<mock_id>/<path>`. Pods read the token at
+startup: after changing the Secret, run
+`kubectl -n mocks rollout restart deployment/mocklet-runner`.
 
 ## Call a mock
 
@@ -108,16 +115,15 @@ be reached through host routing.
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `MOCKLET_RUNTIME_SOURCE` | — | `cloud` turns the runtime into a runner. Only with `serve --role=runtime`. |
+| `MOCKLET_RUNTIME_SOURCE` | `database` | `cloud` turns the runtime into a runner. Only with `serve --role=runtime`. |
 | `MOCKLET_RUNNER_TOKEN` | — | Runner token. Set this or `MOCKLET_RUNNER_TOKEN_FILE`. |
 | `MOCKLET_RUNNER_TOKEN_FILE` | — | File with the runner token. |
-| `MOCKLET_CLOUD_URL` | `https://api.mocklet.io` | Mocklet API base URL. Must be `https://`. |
+| `MOCKLET_CLOUD_URL` | `https://api.mocklet.io` | Mocklet API base URL. Must be `https://` unless `MOCKLET_RUNNER_ALLOW_INSECURE_HTTP=true` (local testing only). |
 | `MOCKLET_RUNNER_SYNC_INTERVAL` | `30s` | Time between syncs, at least `5s`. |
 | `MOCKLET_RUNNER_CACHE_DIR` | `/data/runner-cache` | Disk cache; `off` disables it. |
 | `MOCKLET_RUNNER_PATH_ROUTING` | `off` | `on` also serves mocks at `/_m/<mock_id>/...`. |
 
-The runner listens on port `8081`. Request size limits and timeouts are those of
-the runtime role; see [Configuration](configuration.md).
+The runner listens on port `8081`.
 
 ## Health and status
 
@@ -126,23 +132,28 @@ the runtime role; see [Configuration](configuration.md).
 | `GET /health` | `200` while serving (also from a stale cache), `503` while starting or after the token was rejected. Use it as the readiness check. |
 | `GET /_mocklet/runner/status` | State (`starting`, `serving`, `stale`, `stopped`), workspace, number of mocks, last sync, last error and version. Never shows the token. |
 | `POST /_mocklet/runner/mocks/<mock_id>/restart` | Resets the mock's response sequences on this runner. Requests from a browser (with an `Origin` header) are refused. |
-| `GET /metrics` | Prometheus metrics, from the runner's own host only. |
+| `GET /metrics` | Prometheus metrics, answered to loopback and private-network clients. |
 
 `stale` means the runner serves its last copy because it has not synced for
 more than three intervals; check the network path to the cloud and
 `last_error`. `stopped` means the token was revoked, expired or rejected: create
 a new token and restart the runner with it.
 
-Paths under `/_mocklet/runner/` are reserved and never served from a mock.
+`/health`, `/metrics` and paths under `/_mocklet/runner/` are reserved and
+never served from a mock.
 
 ## Security notes
 
 - The runner only reads: a leaked runner token exposes the workspace's active
   mocks (including recorded bodies), nothing else. Revoke it to cut access.
-- The runner refuses `http://` cloud URLs and never follows redirects, so the
+- The runner refuses `http://` cloud URLs (unless
+  `MOCKLET_RUNNER_ALLOW_INSECURE_HTTP=true`) and never follows redirects, so the
   token is not sent in clear text or to another host.
 - The disk cache holds the mocks' recorded responses. It is bound to the token
-  and cloud URL, readable only by the runner user, and deleted when the token is
-  rejected. Treat the volume like the mocks themselves.
+  and cloud URL and readable only by the runner user. The cache of a token is
+  deleted when the cloud rejects that token; caches of earlier tokens stay on
+  the volume after you switch tokens, so delete the volume when you retire a
+  runner. Treat the volume like the mocks themselves.
 - Expose the runner only to the clients that call the mocks. The status and
-  restart endpoints are unauthenticated.
+  restart endpoints are unauthenticated; a wildcard ingress or proxy that
+  forwards every path to the runner exposes them too.
