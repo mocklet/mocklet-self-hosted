@@ -9,6 +9,9 @@ Mocklet reads its runtime configuration from environment variables.
 - **Kubernetes (Helm)**: configure core settings through [`charts/mocklet/values.yaml`](../charts/mocklet/values.yaml)
   and pass optional overrides (email, Google sign-in, telemetry, setup token) via
   `extraEnv` or `extraEnvFrom`. See the [Helm chart README](../charts/mocklet/README.md).
+- **Nomad**: set job variables in a `-var-file` (domain, proxies, MySQL, scaling) and
+  non-secret settings in its `env` map; keep secrets as upper-case items of the Nomad
+  Variable `nomad/jobs/mocklet`. See [Install on Nomad](nomad.md).
 
 ## Server and database
 

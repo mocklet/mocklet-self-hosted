@@ -54,7 +54,37 @@ shellcheck:
   stage: check
   image: koalaman/shellcheck-alpine:v0.11.0
   script:
-    - shellcheck compose/scripts/*.sh
+    - shellcheck compose/scripts/*.sh nomad/scripts/*.sh nomad/ci/*.sh
+
+# Formats, validates and renders the Nomad jobs in a throwaway `nomad agent -dev`
+# (raw_exec stand-ins, no Docker). A smoke test with the server image will follow
+# once the image is published.
+nomad_jobs:
+  stage: check
+  # The release binary links against glibc.
+  image: debian:12-slim
+  variables:
+    NOMAD_VERSION: "2.1.1"
+    # From https://releases.hashicorp.com/nomad/2.1.1/nomad_2.1.1_SHA256SUMS
+    NOMAD_SHA256: "073084f7690fdaea756ff1eff8b669b25c3a6c17778f19ae0c47606973ed3f39"
+  script:
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates openssl unzip wget >/dev/null
+    - |
+      set -eu
+      zip="nomad_${NOMAD_VERSION}_linux_amd64.zip"
+      wget -q "https://releases.hashicorp.com/nomad/${NOMAD_VERSION}/${zip}"
+      echo "${NOMAD_SHA256}  ${zip}" | sha256sum -c -
+      unzip -q "$zip" nomad -d /usr/local/bin
+      rm "$zip"
+      nomad version
+      # cgroup v2 in a container: move this container's processes out of the root
+      # cgroup so the Nomad client can enable controllers (same as docker:dind does).
+      if [ -f /sys/fs/cgroup/cgroup.controllers ]; then
+        mkdir -p /sys/fs/cgroup/init
+        xargs -rn1 < /sys/fs/cgroup/cgroup.procs > /sys/fs/cgroup/init/cgroup.procs 2>/dev/null || true
+        sed -e 's/ / +/g' -e 's/^/+/' < /sys/fs/cgroup/cgroup.controllers > /sys/fs/cgroup/cgroup.subtree_control || true
+      fi
+    - ./nomad/ci/test.sh
 
 # Docker-in-Docker requires a privileged runner. Set MOCKLET_IMAGE to a repository
 # without a tag (registry ports are fine) and MOCKLET_VERSION to the tag (default latest).
