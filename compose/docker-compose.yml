@@ -76,6 +76,7 @@ services:
       MOCKLET_TELEMETRY: ${MOCKLET_TELEMETRY:-}
       MOCKLET_UPDATE_CHECK: ${MOCKLET_UPDATE_CHECK:-}
       DO_NOT_TRACK: ${DO_NOT_TRACK:-}
+      MOCKLET_METRICS_ADDR: ${MOCKLET_METRICS_ADDR:-}
     networks: [default, backend]
     ports:
       - "127.0.0.1:8080:8080"

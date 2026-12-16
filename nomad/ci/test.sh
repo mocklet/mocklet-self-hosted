@@ -69,6 +69,7 @@ vars="nomad/mocklet.vars.hcl.example"
 echo "--- validate"
 nomad job validate -var-file="$vars" nomad/mocklet.nomad.hcl
 nomad job validate -var-file="$vars" -var http_port=8080 -var traefik=false nomad/mocklet.nomad.hcl
+nomad job validate -var-file="$vars" -var metrics=true nomad/mocklet.nomad.hcl
 nomad job validate -var-file="$vars" -var count=2 -var redis_addr=redis:6379 -var har_storage=s3 nomad/mocklet.nomad.hcl
 nomad job validate nomad/mysql.nomad.hcl
 nomad job validate -var acme_email=ops@example.com nomad/traefik.nomad.hcl

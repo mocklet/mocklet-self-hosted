@@ -31,6 +31,13 @@ migrate:
     dbWait: "2m"
     lockWait: "5m"
 
+metrics:
+  enabled: true
+  serviceMonitor:
+    enabled: true
+    labels:
+      release: prometheus
+
 podDisruptionBudget:
   enabled: true
   minAvailable: 1

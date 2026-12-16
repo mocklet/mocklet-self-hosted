@@ -51,9 +51,18 @@ spec:
             - name: http
               containerPort: 8080
               protocol: TCP
+            {{- if .Values.metrics.enabled }}
+            - name: metrics
+              containerPort: {{ int .Values.metrics.port }}
+              protocol: TCP
+            {{- end }}
           env:
             - name: MOCKLET_HTTP_ADDR
               value: ":8080"
+            {{- if .Values.metrics.enabled }}
+            - name: MOCKLET_METRICS_ADDR
+              value: {{ printf ":%d" (int .Values.metrics.port) | quote }}
+            {{- end }}
             - name: MOCKLET_AUTO_MIGRATE
               value: {{ ternary "false" "true" .Values.migrate.job.enabled | quote }}
             {{- include "mocklet.commonEnv" . | nindent 12 }}
