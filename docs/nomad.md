@@ -170,7 +170,11 @@ once the database is reachable.
 Set `metrics = true` in the variable file to serve Prometheus metrics on a separate
 port, registered as the service `mocklet-metrics` with the tag `prometheus`. Point
 Prometheus' [Nomad service discovery](https://prometheus.io/docs/prometheus/latest/configuration/configuration/#nomad_sd_config)
-at it. The server answers only loopback and private-network addresses.
+at it, or [Consul service discovery](https://prometheus.io/docs/prometheus/latest/configuration/configuration/#consul_sd_config)
+when `service_provider = "consul"`. The port is bound on the client's host
+interface, and the server answers only loopback and private-network addresses, so
+Prometheus must reach the node on a private address. Set metrics only with
+`metrics = true`: the port is not mapped otherwise.
 
 ## Back up
 

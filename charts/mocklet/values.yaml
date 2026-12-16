@@ -286,12 +286,15 @@ networkPolicy:
   enabled: false
   # Peers allowed to reach port 8080. Leave empty to allow ingress from any peer.
   ingressFrom: []
-  # Peers allowed to reach the metrics port (when metrics.enabled), for example the
-  # Prometheus namespace. Leave empty to allow any peer.
-  metricsFrom: []
     # - namespaceSelector:
     #     matchLabels:
     #       kubernetes.io/metadata.name: ingress-nginx
+  # Peers allowed to reach the metrics port (when metrics.enabled). Leave empty to
+  # allow any peer.
+  metricsFrom: []
+    # - namespaceSelector:
+    #     matchLabels:
+    #       kubernetes.io/metadata.name: monitoring
   egress:
     # Set true to enforce egress rules (DNS, MySQL, optional Redis and extraRules).
     enabled: false

@@ -216,8 +216,7 @@ locals {
     MOCKLET_REDIS           = var.redis_addr == "" ? "off" : "on"
     REDIS_ADDR              = var.redis_addr
     HAR_STORAGE             = var.har_storage == "s3" ? "s3" : "filesystem"
-    MOCKLET_METRICS_ADDR    = var.metrics ? ":9090" : ""
-  })
+  }, var.metrics ? { MOCKLET_METRICS_ADDR = ":9090" } : {})
 
   # Sets $mysql to host:port. A missing service renders a host name that says
   # so in the server's connection error instead of silently using 127.0.0.1.
@@ -319,7 +318,7 @@ job "mocklet" {
         name     = "${var.service_name}-metrics"
         port     = "metrics"
         provider = var.service_provider
-        tags     = ["prometheus"]
+        tags     = ["prometheus", "traefik.enable=false"]
       }
     }
 
