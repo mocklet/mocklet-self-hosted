@@ -3,14 +3,14 @@
 Run [Mocklet](https://mocklet.io) on your own infrastructure with the deployment
 files and installation guides in this repository.
 
-> **First release pending.** Docker Compose ships first. Helm and Nomad will follow.
+> **First release pending.** Docker Compose and the Helm chart are ready for the first release. Nomad will follow.
 
 ## What is in this repository
 
 | Path | Contents | Status |
 |---|---|---|
 | [`compose/`](compose/) | Docker Compose setup for a single VM | available in the first release |
-| `charts/mocklet/` | Helm chart for Kubernetes | planned |
+| [`charts/mocklet/`](charts/mocklet/) | Helm chart for Kubernetes | available in the first release |
 | `nomad/` | Nomad job files | planned |
 | [`docs/`](docs/) | Installation, upgrade and operations guides | available in the first release |
 
@@ -40,6 +40,7 @@ Open `https://<domain>/setup` and enter the token to create the first administra
 Keep the token and `.env` private.
 
 - [Install with Compose, connect clients, upgrade, back up and restore](docs/compose.md)
+- [Install on Kubernetes with the Helm chart](charts/mocklet/README.md)
 - [Use an existing nginx, Traefik or Caddy proxy](docs/reverse-proxy.md)
 - [Configure Mocklet](docs/configuration.md)
 - [Check supported versions](docs/support-policy.md)
