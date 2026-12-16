@@ -22,11 +22,11 @@ services:
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
+      # The entrypoint's temporary server only accepts socket connections.
       test:
         - CMD-SHELL
         - >-
-          MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h 127.0.0.1 -u "$$MYSQL_USER"
-          "$$MYSQL_DATABASE" -e 'SELECT 1'
+          mysqladmin ping -h 127.0.0.1 -u "$$MYSQL_USER" --password="$$MYSQL_PASSWORD"
       interval: 5s
       timeout: 5s
       retries: 20
@@ -39,6 +39,9 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
+      redis:
+        condition: service_healthy
+        required: false
     # Keep the MySQL root password and DNS token out of the server environment.
     environment:
       MODE: Prod
@@ -46,7 +49,7 @@ services:
       MOCKLET_DOMAIN: ${MOCKLET_DOMAIN}
       MOCKLET_MOCK_DOMAIN: ${MOCKLET_MOCK_DOMAIN:-${MOCKLET_DOMAIN}}
       APP_PUBLIC_URL: ${APP_PUBLIC_URL:-https://${MOCKLET_DOMAIN}}
-      MOCKLET_TRUSTED_PROXIES: ${MOCKLET_TRUSTED_PROXIES-${MOCKLET_SUBNET}}
+      MOCKLET_TRUSTED_PROXIES: ${MOCKLET_TRUSTED_PROXIES-${MOCKLET_CADDY_IP:-172.30.0.254}/32}
       MOCKLET_HTTP_ADDR: ":8080"
       MOCKLET_DATA_DIR: /data
       MYSQL_DSN: mocklet:${MYSQL_PASSWORD}@tcp(mysql:3306)/mocklet?parseTime=true
@@ -91,6 +94,11 @@ services:
     profiles: [redis]
     image: redis:7.4-alpine
     networks: [backend]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   caddy:
     <<: *service
@@ -107,9 +115,13 @@ services:
     depends_on:
       mocklet:
         condition: service_healthy
+    networks:
+      default:
+        ipv4_address: ${MOCKLET_CADDY_IP:-172.30.0.254}
     ports:
       - "80:80"
       - "443:443"
+      - "443:443/udp"
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
@@ -119,7 +131,9 @@ networks:
   default:
     ipam:
       config:
-        - subnet: ${MOCKLET_SUBNET}
+        - subnet: ${MOCKLET_SUBNET:-172.30.0.0/24}
+          # Keep Caddy's trusted address out of Docker's automatic allocation pool.
+          ip_range: ${MOCKLET_IP_RANGE:-172.30.0.0/25}
   backend:
     internal: true
 

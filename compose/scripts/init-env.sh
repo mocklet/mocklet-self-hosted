@@ -3,6 +3,10 @@ set -eu
 
 cd "$(dirname "$0")/.."
 umask 077
+if [ -L .env ]; then
+    echo "Refusing to replace a symlinked .env. Use a regular file instead." >&2
+    exit 1
+fi
 if [ ! -f .env ]; then
     cp .env.example .env
 fi
@@ -14,14 +18,16 @@ trap 'rm -f "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
 
 while IFS= read -r line || [ -n "$line" ]; do
+    line=$(printf '%s' "$line" | tr -d '\r')
     case "$line" in
-        JWT_SECRET=|MYSQL_PASSWORD=|MYSQL_ROOT_PASSWORD=)
+        *=*[![:space:]]*) ;; # Preserve any value with a non-whitespace character.
+        JWT_SECRET=*|MYSQL_PASSWORD=*|MYSQL_ROOT_PASSWORD=*)
             secret=$(openssl rand -hex 32)
-            line=$line$secret
+            line=${line%%=*}=$secret
             ;;
-        MOCKLET_SECRET_KEY=)
+        MOCKLET_SECRET_KEY=*)
             secret=$(openssl rand -base64 32)
-            line=$line$secret
+            line=MOCKLET_SECRET_KEY=$secret
             ;;
     esac
     printf '%s\n' "$line"
