@@ -53,6 +53,7 @@ Keep the token and `.env` private.
 - [Security hardening](docs/security.md)
 - [Audit log](docs/audit-log.md)
 - [Troubleshooting](docs/troubleshooting.md)
+- [Move templates from Mocklet Cloud](docs/migrate-from-cloud.md)
 - [Check supported versions](docs/support-policy.md)
 
 ## Licenses
