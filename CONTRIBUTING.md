@@ -8,8 +8,7 @@ Thanks for helping improve the Mocklet self-hosted deployment files.
   here, on GitLab or GitHub — we answer in both places. Use the "Bug report" template.
 - **Bugs in Mocklet itself** (web UI, API, mocks): also welcome here; we will move them to
   the right tracker.
-- **Security problems:** do not open a public issue. Open a confidential issue on GitLab
-  (tick "This issue is confidential"); a full `SECURITY.md` comes with the first release.
+- **Security problems** should be [reported privately](SECURITY.md). Keep details out of public issues.
 
 ## Changes
 

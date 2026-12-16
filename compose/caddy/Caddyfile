@@ -1,0 +1,7 @@
+{$MOCKLET_DOMAIN}, *.{$MOCKLET_MOCK_DOMAIN} {
+	tls {
+		# For providers with multiple credentials, edit the dns line and pass each variable to Caddy.
+		dns {$CADDY_DNS_PROVIDER} {env.CADDY_DNS_TOKEN}
+	}
+	reverse_proxy mocklet:8080
+}

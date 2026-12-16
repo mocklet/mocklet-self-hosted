@@ -1,21 +1,48 @@
 # Mocklet self-hosted
 
-Deployment files for running [Mocklet](https://mocklet.io) in your own infrastructure:
-Docker Compose, a Helm chart, Nomad jobs, example configuration and installation guides.
+Run [Mocklet](https://mocklet.io) on your own infrastructure with the deployment
+files and installation guides in this repository.
 
-> **Status: not released yet.** The first public release will ship Docker Compose files and
-> guides; the Helm chart and Nomad jobs follow. This README will link to them as they land.
+> **First release pending.** Docker Compose ships first. Helm and Nomad will follow.
 
 ## What is in this repository
 
 | Path | Contents | Status |
 |---|---|---|
-| `compose/` | Docker Compose setup for a single VM | planned (first release) |
+| [`compose/`](compose/) | Docker Compose setup for a single VM | available in the first release |
 | `charts/mocklet/` | Helm chart for Kubernetes | planned |
 | `nomad/` | Nomad job files | planned |
-| `docs/` | installation, upgrade and operations guides | planned |
+| [`docs/`](docs/) | Installation, upgrade and operations guides | available in the first release |
 
 Releases are tagged `vX.Y.Z`, in step with the `mocklet-server` image version.
+
+## Quick start
+
+<!-- TODO(release): image name -->
+The first release will announce the image names on Docker Hub and GHCR. Until then,
+`mocklet/mocklet-server` is a placeholder.
+
+Start in the repository root on a VM with Docker Engine 24+, Compose v2.20.2+ and OpenSSL.
+Point your domain and its wildcard at the VM and open TCP ports 80 and 443.
+Open UDP port 443 for HTTP/3.
+In the editor, set `MOCKLET_DOMAIN`, the [scoped Cloudflare DNS token](docs/compose.md#prepare-the-vm)
+(`CADDY_DNS_TOKEN`), and `MOCKLET_IMAGE` and `MOCKLET_VERSION` from the release notes.
+
+```sh
+cd compose
+./scripts/init-env.sh
+"${EDITOR:-vi}" .env
+docker compose --profile caddy up -d
+docker compose logs mocklet | grep -i "setup token"
+```
+
+Open `https://<domain>/setup` and enter the token to create the first administrator.
+Keep the token and `.env` private.
+
+- [Install with Compose, connect clients, upgrade, back up and restore](docs/compose.md)
+- [Use an existing nginx, Traefik or Caddy proxy](docs/reverse-proxy.md)
+- [Configure Mocklet](docs/configuration.md)
+- [Check supported versions](docs/support-policy.md)
 
 ## Licenses
 
@@ -30,17 +57,13 @@ Releases are tagged `vX.Y.Z`, in step with the `mocklet-server` image version.
 
 ## Telemetry
 
-Self-hosted Mocklet will check for new releases once a day (version and install method
-only, no installation ID; can be turned off) and send telemetry only if an administrator
-turns it on. The details will be
-published in `docs/telemetry.md` before the first release.
+Telemetry is off by default. The daily update check sends the version and install
+method without an installation ID. [See what is sent and how to disable both](docs/telemetry.md).
 
 ## Issues and questions
 
-This repository lives on GitLab ([keystr0ke/mocklet-self-hosted](https://gitlab.com/keystr0ke/mocklet-self-hosted))
-and is mirrored to GitHub. Open issues in either place: we read and answer both, using the
-same issue templates. Please report security problems privately, not in public issues:
-open a [confidential issue on GitLab](https://gitlab.com/keystr0ke/mocklet-self-hosted/-/issues/new?issue[confidential]=true)
-(a `SECURITY.md` with the full policy comes with the first release).
+This repository lives on [GitLab](https://gitlab.com/keystr0ke/mocklet-self-hosted)
+and is mirrored to GitHub. We read and answer issues on both platforms.
+[Report vulnerabilities privately](SECURITY.md).
 
-Contributions to the files in this repository are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) to contribute to the deployment files.
