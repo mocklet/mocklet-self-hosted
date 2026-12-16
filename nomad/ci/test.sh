@@ -102,8 +102,8 @@ done
 # Known values for the render check: a password with DSN-special characters,
 # an upper-case item that must be exported and a lower-case one that must not.
 nomad var put -force -out=none nomad/jobs/mocklet \
-    jwt_secret=jwt-test secret_key=key-test 'mysql_password=p@ss:w/rd' \
-    SMTP_PASSWORD=smtp-test lower_item=ignored > /dev/null
+    jwt_secret=jwt-test secret_key=key-test 'mysql_password=p@ss:w/rd"\x y ' \
+    'SMTP_PASSWORD=sm"tp\ $HOME <&>' lower_item=ignored BAD-NAME=ignored > /dev/null
 
 echo "--- render"
 # A stand-in for the MySQL service the job looks up.
@@ -144,22 +144,31 @@ grep -q 'driver = "docker"' "$work/mocklet-test.nomad.hcl" && fail "test job sti
 nomad job run -detach -var-file="$vars" -var har_storage=s3 -var mock_domain=mocks.example.net \
     "$work/mocklet-test.nomad.hcl" > /dev/null
 
-i=0
-env_file=
-until [ -n "$env_file" ]; do
-    for f in "$work"/data/alloc/*/alloc/server.env; do
-        [ -s "$f" ] && env_file=$f
-    done
-    i=$((i + 1))
-    if [ "$i" -ge 90 ]; then
-        nomad job status mocklet >&2 || true
-        for a in $(nomad job allocs -t '{{range .}}{{.ID}} {{end}}' mocklet); do
-            nomad alloc status "$a" >&2 || true
+# wait_for_server_env OLD_IDS: prints the server.env of a running allocation
+# whose ID is not in OLD_IDS.
+wait_for_server_env() {
+    i=0
+    while :; do
+        for id in $(nomad job allocs -t '{{range .}}{{if eq .ClientStatus "running"}}{{println .ID}}{{end}}{{end}}' mocklet); do
+            case " $1 " in *" $id "*) continue ;; esac
+            f="$work/data/alloc/$id/alloc/server.env"
+            if [ -s "$f" ]; then
+                echo "$f"
+                return 0
+            fi
         done
-        fail "the server task did not start"
-    fi
-    sleep 1
-done
+        i=$((i + 1))
+        if [ "$i" -ge 90 ]; then
+            nomad job status mocklet >&2 || true
+            for a in $(nomad job allocs -t '{{range .}}{{.ID}} {{end}}' mocklet); do
+                nomad alloc status "$a" >&2 || true
+            done
+            fail "the server task did not start"
+        fi
+        sleep 1
+    done
+}
+env_file=$(wait_for_server_env "")
 migrate_file=$(dirname "$env_file")/migrate.env
 [ -s "$migrate_file" ] || fail "the migrate task did not run before the server"
 
@@ -177,10 +186,11 @@ for f in "$migrate_file" "$env_file"; do
     expect_line "$f" "MOCKLET_REDIS=off"
     expect_line "$f" "JWT_SECRET=jwt-test"
     expect_line "$f" "MOCKLET_SECRET_KEY=key-test"
-    expect_line "$f" "MYSQL_DSN=mocklet:p@ss:w/rd@tcp($mysql_addr)/mocklet?parseTime=true"
-    expect_line "$f" "SMTP_PASSWORD=smtp-test"
-    if grep -q '^lower_item=' "$f"; then
-        fail "$(basename "$f") exports a lower-case variable item"
+    expect_line "$f" "MYSQL_DSN=mocklet:p@ss:w/rd\"\\x y @tcp($mysql_addr)/mocklet?parseTime=true"
+    # shellcheck disable=SC2016 # literal $HOME must not be expanded
+    expect_line "$f" 'SMTP_PASSWORD=sm"tp\ $HOME <&>'
+    if grep -q -e '^lower_item=' -e '^BAD-NAME=' "$f"; then
+        fail "$(basename "$f") exports an item that is not an upper-case variable name"
     fi
 done
 expect_line "$migrate_file" "MOCKLET_MIGRATE_DB_WAIT=3m"
@@ -192,5 +202,12 @@ expect_line "$work/tags" "traefik.enable=true"
 # shellcheck disable=SC2016 # backticks are part of the Traefik rule
 expect_line "$work/tags" 'traefik.http.routers.mocklet.rule=Host(`mocklet.example.com`) || Host(`api.mocklet.example.com`) || Host(`app.mocklet.example.com`) || HostRegexp(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.mocks\.example\.net$`)'
 expect_line "$work/tags" "traefik.http.routers.mocklet.tls.domains[0].sans=*.mocklet.example.com,*.mocks.example.net"
+
+echo "--- missing MySQL service"
+old_ids=$(nomad job allocs -t '{{range .}}{{.ID}} {{end}}' mocklet)
+nomad job run -detach -var-file="$vars" -var har_storage=s3 -var mysql_service=missing-db \
+    "$work/mocklet-test.nomad.hcl" > /dev/null
+env_file=$(wait_for_server_env "$old_ids")
+expect_line "$env_file" "MYSQL_DSN=mocklet:p@ss:w/rd\"\\x y @tcp(mysql-service-missing-db-not-found:3306)/mocklet?parseTime=true"
 
 echo "OK"

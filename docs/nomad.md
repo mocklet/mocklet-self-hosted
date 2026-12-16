@@ -34,7 +34,9 @@ file to the image you were given.
 Mocklet keeps HAR files in `/data` on a [host volume](https://developer.hashicorp.com/nomad/docs/configuration/client#host_volume-block)
 named `mocklet-data` (skip it with `har_storage = "s3"`). The example MySQL and Traefik
 jobs use `mocklet-mysql` and `traefik-acme`. On the client that will run them, create
-the directories and register them in the client configuration, then restart the client:
+the directories and register them in the client configuration of **exactly one
+client**, then restart that client. Nomad then always places the job there; a volume
+registered on several clients would let a rescheduled allocation start on an empty copy.
 
 ```sh
 sudo install -d -m 0750 -o 1000 -g 1000 /opt/mocklet/data   # Mocklet runs as UID 1000
@@ -72,8 +74,9 @@ standard input and never prints them:
 ```
 
 Back up the variable: without `secret_key`, credentials saved in Administration
-cannot be decrypted. Add other secret settings as upper-case items in the same
-variable; every upper-case item is passed to Mocklet as an environment variable:
+cannot be decrypted. Add other secret settings as items in the same variable; every
+item named like an upper-case environment variable (`A-Z`, `0-9`, `_`) is passed to
+Mocklet as is and takes precedence over the job's own settings:
 
 ```sh
 nomad var get -out=json nomad/jobs/mocklet > mocklet-var.json   # keep this file private
@@ -81,8 +84,9 @@ nomad var get -out=json nomad/jobs/mocklet > mocklet-var.json   # keep this file
 nomad var put @mocklet-var.json && rm mocklet-var.json
 ```
 
-Values must not contain line breaks. Lower-case items other than the three above
-are ignored. A running Mocklet restarts when the variable changes.
+Values may contain any characters. Lower-case items other than the three above are
+ignored. When the variable changes, running allocations restart one by one, spread
+over up to a minute.
 
 ## Configure and run
 
@@ -92,13 +96,14 @@ Copy the example variable file and set at least `domain`, `trusted_proxies` and 
 cp nomad/mocklet.vars.hcl.example mocklet.vars.hcl
 ```
 
-`trusted_proxies` lists the addresses Mocklet accepts `X-Forwarded-For` and
-`X-Forwarded-Proto` from. With the Traefik example on the host network, Docker
-presents connections from the same client as the Docker bridge gateway
-(usually `172.17.0.1/32`) and from other clients as their addresses, so use
-`"172.17.0.1/32,<client subnet>"`. Other containers on the same bridge can reach
-Mocklet through the same gateway, so keep untrusted workloads off these clients or
-narrow the value to what you observe. Non-secret settings (email provider, sign-up,
+`trusted_proxies` lists the addresses (CIDRs; use `/32` for one address) that Mocklet
+accepts `X-Forwarded-For` and `X-Forwarded-Proto` from. Any host in the list can make
+up client addresses, so keep it as narrow as possible. With the Traefik example pinned
+to one client (`node_constraint`) on the host network, Docker presents connections from
+that client as the Docker bridge gateway (usually `172.17.0.1/32`) and from other
+clients as the Traefik client's address, so use
+`"172.17.0.1/32,<traefik-client-ip>/32"`. Other containers on the same bridge reach
+Mocklet through the same gateway, so keep untrusted workloads off these clients. Non-secret settings (email provider, sign-up,
 telemetry) go in the `env` map; see [Configuration](configuration.md).
 
 Start MySQL (if you use the example), then Mocklet, then the ingress:
@@ -113,16 +118,19 @@ Without `mysql_address`, Mocklet finds MySQL through the Nomad service
 `mocklet-mysql`. The prestart task `migrate` waits up to 3 minutes for MySQL and
 applies pending migrations; the `server` task starts after it succeeds. With
 `service_provider = "consul"` both the service registration and the MySQL lookup
-use Consul.
+use Consul; pass the same `-var service_provider=consul` to `mysql.nomad.hcl`.
 
 ### Ingress
 
 The Traefik example routes by the tags Mocklet registers and requests a wildcard
-certificate through the DNS-01 challenge. Store the DNS token (and, with Nomad ACLs,
-a token that can read jobs and services in Mocklet's namespace) in its variable:
+certificate through the DNS-01 challenge. It watches the Nomad catalog, so an
+allocation that is stopping leaves the routing table within its 10-second
+`shutdown_delay`. Store the DNS token (and, with Nomad ACLs, a token that can read jobs
+and services in Mocklet's namespace) in its variable. Each `nomad var put` replaces the
+whole variable, so write all items at once, from files only you can read:
 
 ```sh
-printf '%s' "$CLOUDFLARE_TOKEN" | nomad var put nomad/jobs/traefik dns_api_token=-
+nomad var put nomad/jobs/traefik dns_api_token=@cloudflare.token   # add nomad_token=@nomad.token with ACLs
 nomad job run -var acme_email=ops@example.com -var node_constraint=<client-name> nomad/traefik.nomad.hcl
 ```
 
@@ -137,7 +145,7 @@ upstream.
 Read the setup token from the server log and open `https://<domain>/setup`:
 
 ```sh
-alloc=$(nomad job allocs -t '{{range .}}{{if eq .ClientStatus "running"}}{{.ID}}{{end}}{{end}}' mocklet)
+alloc=$(nomad job allocs -t '{{range .}}{{if eq .ClientStatus "running"}}{{println .ID}}{{end}}{{end}}' mocklet | head -n 1)
 nomad alloc logs -task server "$alloc" | grep -i "setup token"
 ```
 
@@ -153,6 +161,10 @@ The job fails to parse if `count` is above 1 without them. Background workers ru
 one allocation at a time (MySQL `GET_LOCK`), and each allocation's `migrate` task
 waits for the migration lock, so allocations start safely in parallel.
 
+Health checks call `/health`, which also checks MySQL (and Redis). After a database
+outage of more than about two minutes Nomad restarts the allocations; they come back
+once the database is reachable.
+
 ## Back up
 
 Stop Mocklet so the database dump and the HAR files reflect the same point in time.
@@ -165,9 +177,10 @@ backup="$HOME/mocklet-$(date -u +%Y%m%dT%H%M%SZ)"
   umask 077
   mkdir "$backup"
   nomad var get -out=json nomad/jobs/mocklet > "$backup/variable.json"
+  count=$(nomad job inspect -t '{{(index .TaskGroups 0).Count}}' mocklet)
   nomad job scale mocklet mocklet 0
-  trap 'nomad job scale mocklet mocklet 1' EXIT
-  db=$(nomad job allocs -t '{{range .}}{{if eq .ClientStatus "running"}}{{.ID}}{{end}}{{end}}' mocklet-mysql)
+  trap 'nomad job scale mocklet mocklet "$count"' EXIT
+  db=$(nomad job allocs -t '{{range .}}{{if eq .ClientStatus "running"}}{{println .ID}}{{end}}{{end}}' mocklet-mysql | head -n 1)
   nomad alloc exec -task mysql "$db" sh -c '
     MYSQL_PWD="$MYSQL_PASSWORD" mysqldump -u "$MYSQL_USER" --single-transaction \
       --no-tablespaces --set-gtid-purged=OFF "$MYSQL_DATABASE"
@@ -182,9 +195,22 @@ backup tooling instead.
 
 ## Restore
 
-Restore the variable (`nomad var put @variable.json`), the database dump and the HAR
-files into empty volumes with the same release, then run the Mocklet job. Check
-`/health`, sign in and open a saved HAR.
+Use empty volumes and the release you backed up. Set `backup` to the decrypted backup
+directory. Restore the variable first: `-check-index=0` creates it and refuses to
+overwrite an existing one (the file carries the old cluster's index).
+
+```sh
+nomad var put -check-index=0 @"$backup/variable.json"
+nomad job run nomad/mysql.nomad.hcl          # with the example MySQL job
+db=$(nomad job allocs -t '{{range .}}{{if eq .ClientStatus "running"}}{{println .ID}}{{end}}{{end}}' mocklet-mysql | head -n 1)
+nomad alloc exec -i -task mysql "$db" sh -c '
+  MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"
+' < "$backup/mysql.sql"
+```
+
+On the client with the `mocklet-data` volume, extract the HAR files so that UID 1000
+owns them: `sudo tar -C /opt/mocklet/data -xzf data.tar.gz && sudo chown -R 1000:1000 /opt/mocklet/data`.
+Then run the Mocklet job, check `/health`, sign in and open a saved HAR.
 
 ## Upgrade
 
@@ -204,9 +230,10 @@ restore the pre-upgrade backup with the previous release.
 
 ## Use Vault instead of Nomad Variables
 
-Replace the `nomadVar` lines in `secrets_template` (in `mocklet.nomad.hcl`) with a
-Vault read and add a `vault` block to both tasks, for example with KV v2 at
-`secret/mocklet`:
+Replace the `with nomadVar …` block in `secrets_template` (in `mocklet.nomad.hcl`)
+with a Vault read and add a `vault` block to both tasks. Inside the Vault block the
+items are under `.Data.data`, so the upper-case loop becomes
+`range $k, $v := .Data.data`. For example, with KV v2 at `secret/mocklet`:
 
 ```hcl
 vault {
@@ -216,9 +243,9 @@ vault {
 
 ```text
 {{- with secret "secret/data/mocklet" }}
-JWT_SECRET={{ .Data.data.jwt_secret }}
-MOCKLET_SECRET_KEY={{ .Data.data.secret_key }}
-MYSQL_DSN=...:{{ .Data.data.mysql_password }}@tcp(...)/...
+JWT_SECRET={{ .Data.data.jwt_secret | toJSON }}
+MOCKLET_SECRET_KEY={{ .Data.data.secret_key | toJSON }}
+MYSQL_DSN={{ printf "%s:%s@tcp(%s)/%s?%s" "mocklet" .Data.data.mysql_password $mysql "mocklet" "parseTime=true" | toJSON }}
 {{- end }}
 ```
 
@@ -237,7 +264,7 @@ saved credentials.
 | Symptom | Check |
 |---|---|
 | Allocation stays pending | `nomad job status mocklet` and `nomad alloc status <id>`: a missing host volume, a missing variable (`Missing: nomad.var.block`) or no client with the Docker driver. |
-| `migrate` keeps restarting | `nomad alloc logs -task migrate <id>`: MySQL unreachable (check `mysql_address` or the `mocklet-mysql` service), wrong password or a held migration lock. |
+| `migrate` keeps restarting | `nomad alloc logs -task migrate <id>`: MySQL unreachable (check `mysql_address` or the `mocklet-mysql` service), wrong password or a held migration lock. A host named `mysql-service-<name>-not-found` means the MySQL service was not registered when the task started; the task picks it up on restart. |
 | Job fails to parse | Read the message: `domain`, `trusted_proxies` and the `count` guard are checked before submission. |
 | Every client appears with the proxy's IP | `trusted_proxies` does not match the address Mocklet sees; compare it with the proxy's source address. |
 | Mocks return 404 | Check the wildcard DNS record, the certificate and that the proxy preserves `Host`. |

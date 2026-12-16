@@ -3,15 +3,10 @@
 # ACME DNS-01 challenge (Cloudflare here; see the Traefik docs for other DNS
 # providers). Runs on the host network on ports 80 and 443.
 #
-# Secrets come from the Nomad Variable nomad/jobs/<job_name>:
+# Secrets come from the Nomad Variable nomad/jobs/traefik:
 #   dns_api_token   DNS provider token that can edit the zone (required)
 #   nomad_token     Nomad ACL token with read-job on the Mocklet namespace
 #                   (only when Nomad ACLs are enabled)
-
-variable "job_name" {
-  type    = string
-  default = "traefik"
-}
 
 variable "namespace" {
   type    = string
@@ -58,7 +53,6 @@ variable "node_constraint" {
 }
 
 job "traefik" {
-  name        = var.job_name
   namespace   = var.namespace
   datacenters = var.datacenters
   type        = "service"
@@ -104,6 +98,9 @@ job "traefik" {
           "--entrypoints.websecure.transport.respondingTimeouts.readTimeout=120s",
           "--providers.nomad=true",
           "--providers.nomad.exposedByDefault=false",
+          # Watch the catalog instead of polling every 15s, so stopping allocations
+          # leave the routing table within their shutdown_delay.
+          "--providers.nomad.watch=true",
           "--providers.nomad.namespaces=${var.watch_namespace}",
           "--providers.nomad.endpoint.address=http://127.0.0.1:4646",
           "--certificatesresolvers.letsencrypt.acme.email=${var.acme_email}",
@@ -121,10 +118,10 @@ job "traefik" {
 
       template {
         data        = <<-EOT
-          {{- with nomadVar "nomad/jobs/${var.job_name}" }}
-          CF_DNS_API_TOKEN={{ .dns_api_token }}
+          {{- with nomadVar "nomad/jobs/traefik" }}
+          CF_DNS_API_TOKEN={{ .dns_api_token | toJSON }}
           {{- if .nomad_token }}
-          NOMAD_TOKEN={{ .nomad_token }}
+          NOMAD_TOKEN={{ .nomad_token | toJSON }}
           {{- end }}
           {{- end }}
         EOT

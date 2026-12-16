@@ -11,7 +11,8 @@ domain = "mocklet.example.com"
 # public_url  = "https://mocklet.example.com"
 
 # Addresses the reverse proxy connects from, as seen by Mocklet (see docs/nomad.md).
-trusted_proxies = "172.17.0.1/32,10.0.0.0/24"
+# Keep it narrow: every listed host can make up client addresses.
+trusted_proxies = "172.17.0.1/32,10.0.0.10/32"
 
 # MySQL: leave empty to use the Nomad service "mocklet-mysql" (nomad/mysql.nomad.hcl).
 mysql_address = ""

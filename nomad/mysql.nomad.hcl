@@ -3,13 +3,8 @@
 # For production, prefer a managed or replicated MySQL with backups and point
 # mocklet.nomad.hcl at it with mysql_address.
 #
-# Passwords come from the Nomad Variable nomad/jobs/<job_name>
+# Passwords come from the Nomad Variable nomad/jobs/mocklet-mysql
 # (scripts/init-variables.sh --with-mysql creates it).
-
-variable "job_name" {
-  type    = string
-  default = "mocklet-mysql"
-}
 
 variable "namespace" {
   type    = string
@@ -29,6 +24,16 @@ variable "image" {
 variable "service_name" {
   type    = string
   default = "mocklet-mysql"
+}
+
+variable "service_provider" {
+  type        = string
+  default     = "nomad"
+  description = "Where to register the service: nomad or consul. Match mocklet.nomad.hcl."
+  validation {
+    condition     = contains(["nomad", "consul"], var.service_provider)
+    error_message = "Set service_provider to nomad or consul."
+  }
 }
 
 variable "data_volume" {
@@ -53,7 +58,6 @@ variable "memory" {
 }
 
 job "mocklet-mysql" {
-  name        = var.job_name
   namespace   = var.namespace
   datacenters = var.datacenters
   type        = "service"
@@ -83,7 +87,7 @@ job "mocklet-mysql" {
     service {
       name     = var.service_name
       port     = "db"
-      provider = "nomad"
+      provider = var.service_provider
 
       check {
         name     = "tcp"
@@ -115,9 +119,9 @@ job "mocklet-mysql" {
 
       template {
         data        = <<-EOT
-          {{- with nomadVar "nomad/jobs/${var.job_name}" }}
-          MYSQL_PASSWORD={{ .mysql_password }}
-          MYSQL_ROOT_PASSWORD={{ .mysql_root_password }}
+          {{- with nomadVar "nomad/jobs/mocklet-mysql" }}
+          MYSQL_PASSWORD={{ .mysql_password | toJSON }}
+          MYSQL_ROOT_PASSWORD={{ .mysql_root_password | toJSON }}
           {{- end }}
         EOT
         destination = "secrets/mysql.env"

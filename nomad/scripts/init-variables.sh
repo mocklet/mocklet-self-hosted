@@ -1,10 +1,10 @@
 #!/bin/sh
 # Create the Nomad Variables that hold Mocklet's secrets.
 #
-# Usage: init-variables.sh [--with-mysql] [job-name]
+# Usage: init-variables.sh [--with-mysql]
 #
-#   job-name      Mocklet job name (default: mocklet). Secrets go to nomad/jobs/<job-name>.
-#   --with-mysql  Also create nomad/jobs/<job-name>-mysql for the example MySQL job
+#   Creates nomad/jobs/mocklet, which only the mocklet job can read.
+#   --with-mysql  Also creates nomad/jobs/mocklet-mysql for the example MySQL job
 #                 (mysql.nomad.hcl) with the same application password.
 #
 # Uses the nomad CLI's usual settings (NOMAD_ADDR, NOMAD_TOKEN, NOMAD_NAMESPACE).
@@ -13,34 +13,25 @@
 set -eu
 
 with_mysql=false
-job=mocklet
 for arg in "$@"; do
     case "$arg" in
         --with-mysql) with_mysql=true ;;
         -h|--help)
-            sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+            sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
             ;;
-        -*)
-            echo "Unknown option: $arg" >&2
+        *)
+            echo "Unknown argument: $arg" >&2
             exit 2
             ;;
-        *) job=$arg ;;
     esac
 done
-
-case "$job" in
-    ''|*[!a-z0-9-]*)
-        echo "Use a job name with lowercase letters, digits and dashes." >&2
-        exit 2
-        ;;
-esac
 
 command -v nomad >/dev/null || { echo "The nomad CLI is required." >&2; exit 1; }
 command -v openssl >/dev/null || { echo "openssl is required." >&2; exit 1; }
 
-app_path="nomad/jobs/$job"
-mysql_path="nomad/jobs/$job-mysql"
+app_path="nomad/jobs/mocklet"
+mysql_path="nomad/jobs/mocklet-mysql"
 
 exists() {
     nomad var get "$1" >/dev/null 2>&1
@@ -70,8 +61,11 @@ printf '{"Items":{"jwt_secret":"%s","secret_key":"%s","mysql_password":"%s"}}\n'
 echo "Created $app_path (jwt_secret, secret_key, mysql_password)."
 
 if $with_mysql; then
-    printf '{"Items":{"mysql_password":"%s","mysql_root_password":"%s"}}\n' \
-        "$mysql_password" "$(openssl rand -hex 32)" | put "$mysql_path"
+    if ! printf '{"Items":{"mysql_password":"%s","mysql_root_password":"%s"}}\n' \
+        "$mysql_password" "$(openssl rand -hex 32)" | put "$mysql_path"; then
+        echo "Could not create $mysql_path. Remove $app_path (nomad var purge $app_path) before running this again." >&2
+        exit 1
+    fi
     echo "Created $mysql_path (mysql_password, mysql_root_password)."
 else
     cat <<STEPS

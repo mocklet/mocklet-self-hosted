@@ -4,12 +4,10 @@
 #
 # Guide: docs/nomad.md. Run with:
 #   nomad job run -var-file=mocklet.vars.hcl nomad/mocklet.nomad.hcl
-
-variable "job_name" {
-  type        = string
-  default     = "mocklet"
-  description = "Job name. Secrets are read from the Nomad Variable nomad/jobs/<job_name>."
-}
+#
+# Secrets are read from the Nomad Variable nomad/jobs/mocklet, which only this
+# job can read. To run a second installation in the same namespace, copy this
+# file and change both the job label and that path.
 
 variable "namespace" {
   type    = string
@@ -179,7 +177,7 @@ variable "memory_max" {
 locals {
   mock_domain = var.mock_domain != "" ? var.mock_domain : var.domain
   public_url  = var.public_url != "" ? var.public_url : "https://${var.domain}"
-  secrets_var = "nomad/jobs/${var.job_name}"
+  secrets_var = "nomad/jobs/mocklet"
   # Guard: Nomad has no cross-variable validation, so fail here when several
   # allocations would run without shared state. The error names the problem.
   scale_ok = var.count <= 1 || (var.redis_addr != "" && var.har_storage == "s3")
@@ -214,27 +212,33 @@ locals {
     HAR_STORAGE             = var.har_storage == "s3" ? "s3" : "filesystem"
   })
 
-  mysql_lookup           = var.service_provider == "consul" ? "service" : "nomadService"
-  mysql_address_template = var.mysql_address != "" ? var.mysql_address : "{{ range $i, $s := ${local.mysql_lookup} \"${var.mysql_service}\" }}{{ if eq $i 0 }}{{ $s.Address }}:{{ $s.Port }}{{ end }}{{ end }}"
+  # Sets $mysql to host:port. A missing service renders a host name that says
+  # so in the server's connection error instead of silently using 127.0.0.1.
+  mysql_lookup = var.service_provider == "consul" ? "service" : "nomadService"
+  mysql_address_template = var.mysql_address != "" ? "{{- $mysql := ${jsonencode(var.mysql_address)} }}" : join("\n", [
+    "{{- $mysql := \"mysql-service-${var.mysql_service}-not-found:3306\" }}",
+    "{{- with ${local.mysql_lookup} ${jsonencode(var.mysql_service)} }}{{ with index . 0 }}{{ $mysql = printf \"%s:%d\" .Address .Port }}{{ end }}{{ end }}",
+  ])
 
   # Rendered into secrets/mocklet.env (env = true). Required items: jwt_secret,
-  # secret_key, mysql_password. Every other item whose name is an upper-case
-  # environment variable (for example SMTP_PASSWORD or S3_SECRET_ACCESS_KEY) is
-  # exported as is. Values must not contain line breaks.
+  # secret_key, mysql_password. Every item named like an environment variable in
+  # upper case (for example SMTP_PASSWORD or S3_SECRET_ACCESS_KEY) is exported as
+  # is and wins over the job's own settings. Values are JSON-quoted, so any
+  # character, including line breaks, arrives unchanged.
   secrets_template = <<-EOT
+    ${local.mysql_address_template}
     {{- with nomadVar "${local.secrets_var}" }}
-    JWT_SECRET={{ .jwt_secret }}
-    MOCKLET_SECRET_KEY={{ .secret_key }}
-    MYSQL_DSN=${var.mysql_user}:{{ .mysql_password }}@tcp(${local.mysql_address_template})/${var.mysql_database}?${var.mysql_params}
-    {{- range $k, $v := . }}{{ if and (eq $k ($k | toUpper)) (ne $k ($k | toLower)) }}
-    {{ $k }}={{ $v }}
+    JWT_SECRET={{ .jwt_secret | toJSON }}
+    MOCKLET_SECRET_KEY={{ .secret_key | toJSON }}
+    MYSQL_DSN={{ printf "%s:%s@tcp(%s)/%s?%s" ${jsonencode(var.mysql_user)} .mysql_password $mysql ${jsonencode(var.mysql_database)} ${jsonencode(var.mysql_params)} | toJSON }}
+    {{- range $k, $v := . }}{{ if regexMatch "^[A-Z_][A-Z0-9_]*$" $k }}
+    {{ $k }}={{ $v | toJSON }}
     {{- end }}{{ end }}
     {{- end }}
   EOT
 }
 
 job "mocklet" {
-  name        = var.job_name
   namespace   = var.namespace
   datacenters = var.datacenters
   type        = "service"
@@ -284,8 +288,9 @@ job "mocklet" {
       }
     }
 
-    # Lets the proxy stop routing to the allocation before the server stops.
-    shutdown_delay = "5s"
+    # Lets the proxy stop routing to the allocation before the server stops
+    # (the Traefik example watches the catalog, so a few seconds suffice).
+    shutdown_delay = "10s"
 
     restart {
       attempts = 3
@@ -376,6 +381,9 @@ job "mocklet" {
         destination = "secrets/mocklet.env"
         env         = true
         change_mode = "restart"
+        # Spread restarts after a secrets change so that not every allocation
+        # restarts at the same moment.
+        splay = "60s"
       }
 
       kill_timeout = "30s"
