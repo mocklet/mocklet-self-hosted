@@ -1,0 +1,17 @@
+# CI test values: default single-replica install with chart-managed Secret,
+# PVC for /data, pre-install/pre-upgrade migration Job and Ingress with TLS.
+domain: mocklet.example.com
+trustedProxies: "10.244.0.0/16"
+
+mysql:
+  host: mysql.mocklet.svc.cluster.local
+  password: "ci-placeholder-mysql-password"
+
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "110m"
+  tls:
+    enabled: true
+    secretName: mocklet-wildcard-tls
