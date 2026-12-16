@@ -77,6 +77,13 @@ nomad_jobs:
       unzip -q "$zip" nomad -d /usr/local/bin
       rm "$zip"
       nomad version
+      # cgroup v2 in a container: move this container's processes out of the root
+      # cgroup so the Nomad client can enable controllers (same as docker:dind does).
+      if [ -f /sys/fs/cgroup/cgroup.controllers ]; then
+        mkdir -p /sys/fs/cgroup/init
+        xargs -rn1 < /sys/fs/cgroup/cgroup.procs > /sys/fs/cgroup/init/cgroup.procs 2>/dev/null || true
+        sed -e 's/ / +/g' -e 's/^/+/' < /sys/fs/cgroup/cgroup.controllers > /sys/fs/cgroup/cgroup.subtree_control
+      fi
     - ./nomad/ci/test.sh
 
 # Docker-in-Docker requires a privileged runner. Set MOCKLET_IMAGE to a repository
