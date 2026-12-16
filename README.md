@@ -14,13 +14,12 @@ files and installation guides in this repository.
 | [`nomad/`](nomad/) | Nomad job files (Mocklet, example MySQL and Traefik) | available in the first release |
 | [`docs/`](docs/) | Installation, upgrade and operations guides | available in the first release |
 
-Releases are tagged `vX.Y.Z`, in step with the `mocklet-server` image version.
+Releases are tagged `vX.Y.Z`, in step with the server image version.
 
 ## Quick start
 
-<!-- TODO(release): image name -->
-The first release will announce the image names on Docker Hub and GHCR. Until then,
-`mocklet/mocklet-server` is a placeholder.
+The server image is published as `mocklet/mocklet` on Docker Hub and mirrored to
+`ghcr.io/mocklet/mocklet`, starting with the first release.
 
 Start in the repository root on a VM with Docker Engine 24+, Compose v2.20.2+ and OpenSSL.
 Point your domain and its wildcard at the VM and open TCP ports 80 and 443.
@@ -60,10 +59,11 @@ Keep the token and `.env` private.
 
 - **Files in this repository** (chart, Compose and Nomad files, examples, guides) are
   licensed under the [Apache License 2.0](LICENSE). You may read, change and redistribute them.
-- **The Mocklet server image** (`mocklet-server`, including the web UI) will be closed source
-  and free to use under the Mocklet Self-Hosted License ([draft](EULA.md), not in effect
-  yet): run it inside your organization, but do not resell it, offer it as a service to third
-  parties or distribute modified images. Third-party notices will ship inside the image as
+- **The Mocklet server image** (`mocklet/mocklet`, including the web UI) is closed source
+  and free to use under the [Mocklet Self-Hosted License](EULA.md), which takes effect with the
+  first release: run it inside your organization (or operate a dedicated installation for a
+  client), but do not resell it, offer it as a public or multi-customer service or distribute
+  modified images. Third-party notices will ship inside the image as
   `/app/THIRD_PARTY_LICENSES`.
 - The Mocklet CLI, MCP server and integrations have their own licenses in their repositories.
 

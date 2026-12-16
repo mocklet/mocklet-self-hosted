@@ -28,10 +28,9 @@ if you need those aliases outside the wildcard.
 
 ## Configure and start
 
-<!-- TODO(release): image name -->
-The first release will announce the image repositories on Docker Hub and GHCR.
-Until then, `mocklet/mocklet-server` is a placeholder. Use the deployment files and
-image tag from the same release.
+The server image is `mocklet/mocklet` on Docker Hub, mirrored to `ghcr.io/mocklet/mocklet`
+(published from the first release on). Use the deployment files and image tag from the
+same release.
 
 ```sh
 git clone https://gitlab.com/keystr0ke/mocklet-self-hosted.git

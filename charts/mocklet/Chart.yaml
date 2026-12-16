@@ -3,7 +3,7 @@ name: mocklet
 description: Self-hosted Mocklet server (HAR-based API mocking service)
 type: application
 version: 0.1.0
-# TODO(release): set to the first published mocklet-server release tag.
+# TODO(release): set to the first published server release tag.
 appVersion: "latest"
 kubeVersion: ">=1.26.0-0"
 home: https://mocklet.io
