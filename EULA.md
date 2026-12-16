@@ -1,19 +1,17 @@
 # Mocklet Self-Hosted License
 
-> **DRAFT for owner review — not in effect.** Items marked `[TO CONFIRM]` need a decision
-> from the licensor before the first public release. This draft is not legal advice; have it
-> checked by a lawyer in the licensor's jurisdiction.
-
-Version 1.0 draft, December 2026
+Version 1.0, December 2026. This license takes effect with the first public release of the
+Software.
 
 This license applies to the Mocklet server software distributed as the container images
-`mocklet-server` (and any later `mocklet-*` server images), including the bundled web UI,
+`mocklet/mocklet` on Docker Hub and `ghcr.io/mocklet/mocklet` (and any later official Mocklet
+server images), including the bundled web UI,
 in object code form (the **Software**). It does **not** apply to the files in the
 `mocklet-self-hosted` repository (Helm chart, Docker Compose files, Nomad jobs, examples and
 guides), which are licensed under the Apache License 2.0, nor to the Mocklet CLI, MCP server
 and integrations, which carry their own licenses.
 
-The Software is licensed by [TO CONFIRM: licensor legal name and address] (**Licensor**, "we").
+The Software is licensed by Nikolai Ovdienko, Sotiraki Markidi Ave 22, Paphos, Cyprus (**Licensor**, "we").
 The **Licensee** ("you") is the organization on whose behalf the Software is downloaded,
 installed or used, or the individual if they use it for themselves. By downloading,
 installing or using the Software, the person doing so confirms that they have authority to
@@ -48,11 +46,15 @@ to others. You are responsible for their compliance with this license.
 You may not:
 
 1. sell, rent, lease or sublicense the Software;
-2. provide the Software, or functionality substantially derived from it, to third parties
-   as a hosted or managed service (for example, offering mock servers based on the Software
-   to customers who are not part of your organization);
+2. offer the Software, or functionality substantially derived from it, as a hosted or
+   managed service open to third parties in general (for example, a public or multi-customer
+   mock server offering). You may, however, install, operate and administer a separate
+   installation of the Software for each of your clients, on infrastructure that you or the
+   client control, solely for that client's internal purposes under section 1, and charge for
+   that work; each such client is also a Licensee under this license;
 3. distribute modified copies of the Software, or derived images built under section 1.4,
-   outside your organization (except to contractors and hosting providers acting for you);
+   outside your organization (except to contractors and hosting providers acting for you, and
+   to a client for whom you operate an installation under section 2.2);
 4. modify, patch or adapt the Software's own files (binaries, web UI assets, bundled
    notices), except as described in section 1.4 and through documented settings,
    environment variables and files;
@@ -77,7 +79,7 @@ By default the Software checks for new releases once a day; this request carries
 Software version and install method but no installation identifier. Telemetry, which
 includes a random installation identifier and installation statistics, is sent only if an
 administrator turns it on. What is sent and how to turn each of these off is described at
-[TO CONFIRM: https://mocklet.io/docs/self-host/telemetry]. Apart from that, the Software
+https://mocklet.io/docs/self-host/telemetry. Apart from that, the Software
 does not send data you process with it to Licensor. You are responsible for meeting the
 data protection obligations that apply to the data you process with the Software.
 
@@ -90,8 +92,8 @@ obligation to you.
 
 ## 6. Updates and future versions
 
-Licensor may release new versions under this license or under different terms, including
-paid editions. A version you have already received remains licensed to you under the terms
+Licensor may release new versions under this license or under different terms, and may in
+the future offer optional commercial editions or services alongside the free Software. A version you have already received remains licensed to you under the terms
 it was released with. Licensor has no obligation to provide updates, support or maintenance.
 
 ## 7. No warranty
@@ -107,7 +109,7 @@ TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, LICENSOR WILL NOT BE LIABLE F
 INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL OR PUNITIVE DAMAGES, OR FOR LOSS OF DATA,
 PROFITS, REVENUE OR BUSINESS, ARISING OUT OF OR RELATED TO THE SOFTWARE OR THIS LICENSE,
 EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGES. LICENSOR'S TOTAL LIABILITY UNDER THIS
-LICENSE IS LIMITED TO [TO CONFIRM: 100 USD / EUR]. Nothing in this license limits liability
+LICENSE IS LIMITED TO 100 EUR. Nothing in this license limits liability
 that cannot be limited under applicable law.
 
 ## 9. Termination
@@ -123,15 +125,15 @@ Software.
 
 ## 11. General
 
-1. This license is governed by the laws of [TO CONFIRM: jurisdiction], without regard to
-   its conflict of laws rules. The courts of [TO CONFIRM: venue] have exclusive jurisdiction,
+1. This license is governed by the laws of the Republic of Cyprus, without regard to
+   its conflict of laws rules. The courts of Paphos, Cyprus have exclusive jurisdiction,
    except where applicable consumer protection law provides otherwise.
 2. If any provision is held unenforceable, it will be enforced to the maximum extent
    permissible and the remaining provisions stay in effect.
 3. This license is the entire agreement between you and Licensor about the Software and
    supersedes any prior agreement on the same subject. A separate signed agreement with
-   Licensor (for example, for a paid edition) prevails over this license where they differ.
+   Licensor (for example, for a commercial edition) prevails over this license where they differ.
 4. You may not assign this license without Licensor's written consent, except to a successor
    of your whole business. Licensor may assign it.
 
-Questions about this license: [TO CONFIRM: legal@mocklet.io or another existing mailbox].
+Questions about this license: contact@mocklet.io.

@@ -12,8 +12,8 @@ mode: all
 replicaCount: 1
 
 image:
-  # Placeholder repository until the first release announces the published image name.
-  repository: mocklet/mocklet-server
+  # Server image on Docker Hub (mirror: ghcr.io/mocklet/mocklet).
+  repository: mocklet/mocklet
   # Overrides the image tag whose default is the chart appVersion.
   tag: ""
   pullPolicy: IfNotPresent

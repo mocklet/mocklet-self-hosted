@@ -25,9 +25,9 @@ tags, so any proxy that reads the catalog can route to it.
   and a certificate covering both names (the Traefik example obtains one).
 - For more than one Mocklet allocation: Redis and S3-compatible storage for HAR files.
 
-<!-- TODO(release): image name -->
-The first release will announce the image name. Until then, set `image` in your variable
-file to the image you were given.
+The server image is `mocklet/mocklet` on Docker Hub, mirrored to `ghcr.io/mocklet/mocklet`
+(published from the first release on). Set `image` in your variable file to a pinned
+release tag.
 
 ## Prepare host volumes
 

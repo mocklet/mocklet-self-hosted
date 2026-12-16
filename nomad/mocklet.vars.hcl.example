@@ -3,8 +3,8 @@
 # Secrets do not belong here: they live in the Nomad Variable nomad/jobs/mocklet
 # (see nomad/scripts/init-variables.sh).
 
-# TODO(release): replace with the published image name and pin a version.
-image = "mocklet/mocklet-server:latest"
+# Pin a released version (mirror: ghcr.io/mocklet/mocklet).
+image = "mocklet/mocklet:latest"
 
 domain = "mocklet.example.com"
 # mock_domain = "mocks.example.com"   # defaults to domain
