@@ -61,11 +61,22 @@ shellcheck:
 # once the image is published.
 nomad_jobs:
   stage: check
-  image:
-    name: hashicorp/nomad:2.1.1
-    entrypoint: [""]
+  # The release binary links against glibc.
+  image: debian:12-slim
+  variables:
+    NOMAD_VERSION: "2.1.1"
+    # From https://releases.hashicorp.com/nomad/2.1.1/nomad_2.1.1_SHA256SUMS
+    NOMAD_SHA256: "073084f7690fdaea756ff1eff8b669b25c3a6c17778f19ae0c47606973ed3f39"
   script:
-    - command -v openssl >/dev/null || apk add --no-cache openssl
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates openssl unzip wget >/dev/null
+    - |
+      set -eu
+      zip="nomad_${NOMAD_VERSION}_linux_amd64.zip"
+      wget -q "https://releases.hashicorp.com/nomad/${NOMAD_VERSION}/${zip}"
+      echo "${NOMAD_SHA256}  ${zip}" | sha256sum -c -
+      unzip -q "$zip" nomad -d /usr/local/bin
+      rm "$zip"
+      nomad version
     - ./nomad/ci/test.sh
 
 # Docker-in-Docker requires a privileged runner. Set MOCKLET_IMAGE to a repository

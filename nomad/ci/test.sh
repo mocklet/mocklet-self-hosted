@@ -131,6 +131,8 @@ EOF
 nomad job run -detach "$work/fake-mysql.nomad.hcl" > /dev/null
 
 # Same job, but each task writes its environment to the shared alloc directory.
+# $${...} is HCL's escape for a literal ${...}, expanded by Nomad at runtime.
+# shellcheck disable=SC2016
 sed -e 's/driver = "docker"/driver = "raw_exec"/' \
     -e 's|image = var.image|command = "/bin/sh"|' \
     -e 's|args  = \["migrate"\]|args = ["-c", "env > $${NOMAD_ALLOC_DIR}/migrate.env"]|' \
@@ -187,6 +189,7 @@ expect_line "$env_file" "MOCKLET_AUTO_MIGRATE=false"
 echo "--- service tags"
 nomad service info -t '{{range .}}{{range .Tags}}{{println .}}{{end}}{{end}}' mocklet > "$work/tags"
 expect_line "$work/tags" "traefik.enable=true"
+# shellcheck disable=SC2016 # backticks are part of the Traefik rule
 expect_line "$work/tags" 'traefik.http.routers.mocklet.rule=Host(`mocklet.example.com`) || Host(`api.mocklet.example.com`) || Host(`app.mocklet.example.com`) || HostRegexp(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.mocks\.example\.net$`)'
 expect_line "$work/tags" "traefik.http.routers.mocklet.tls.domains[0].sans=*.mocklet.example.com,*.mocks.example.net"
 
