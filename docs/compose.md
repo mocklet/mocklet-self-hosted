@@ -86,7 +86,8 @@ curl -fsS https://mocklet.example.com/api/v1/auth/setup/status
 
 Use the public API origin without a trailing `/api/v1`.
 
-- Pass `--api-base-url https://mocklet.example.com` to the Mocklet CLI.
+- Pass `--api-base-url https://mocklet.example.com --auth-base-url https://mocklet.example.com`
+  to the Mocklet CLI (or set `MOCKLET_API_BASE_URL` and `MOCKLET_AUTH_BASE_URL`).
 - Set `MOCKLET_API_URL=https://mocklet.example.com` in the MCP server's environment
   and restart the MCP server.
 - In the browser extension's settings, set the API address to `https://mocklet.example.com`.
