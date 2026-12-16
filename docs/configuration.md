@@ -116,3 +116,15 @@ the exact URI with your Google OAuth client.
 Changing the email provider or SMTP destination clears saved credentials unless
 you supply new ones. Environment-provided secrets also lock the connection settings.
 If the encryption key is lost, re-enter the saved credentials.
+
+## Guides
+
+- [DNS and TLS](dns-and-tls.md) — required records, DNS-01 wildcard certificates and private CAs
+- [Sign-in and access control](sign-in.md) — first admin, Google OAuth, domain limits and admin CLI
+- [Email delivery](email.md) — SMTP TLS modes, provider examples, Resend and no-email mode
+- [HAR storage](storage.md) — local filesystem vs S3-compatible object storage
+- [Sizing and performance](sizing.md) — resource starting points, scaling, DB pool and timeouts
+- [Monitoring and logs](monitoring.md) — health checks, Prometheus metrics, alerts and logs
+- [Security hardening](security.md) — TLS, HSTS, trusted proxies, secrets and network policies
+- [Kubernetes cloud providers](kubernetes-providers.md) — EKS, GKE and AKS notes for the Helm chart
+- [Troubleshooting](troubleshooting.md) — common issues across Compose, Kubernetes and Nomad

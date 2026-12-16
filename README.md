@@ -40,10 +40,18 @@ Open `https://<domain>/setup` and enter the token to create the first administra
 Keep the token and `.env` private.
 
 - [Install with Compose, connect clients, upgrade, back up and restore](docs/compose.md)
-- [Install on Kubernetes with the Helm chart](charts/mocklet/README.md)
+- [Install on Kubernetes with the Helm chart](charts/mocklet/README.md) ([EKS, GKE and AKS notes](docs/kubernetes-providers.md))
 - [Install on Nomad](docs/nomad.md)
 - [Use an existing nginx, Traefik or Caddy proxy](docs/reverse-proxy.md)
 - [Configure Mocklet](docs/configuration.md)
+- [DNS and wildcard TLS](docs/dns-and-tls.md)
+- [Sign-in, Google OAuth and administrators](docs/sign-in.md)
+- [Email delivery (SMTP and Resend)](docs/email.md)
+- [HAR storage (filesystem and S3)](docs/storage.md)
+- [Sizing, scaling and timeouts](docs/sizing.md)
+- [Monitoring, metrics and logs](docs/monitoring.md)
+- [Security hardening](docs/security.md)
+- [Troubleshooting](docs/troubleshooting.md)
 - [Check supported versions](docs/support-policy.md)
 
 ## Licenses

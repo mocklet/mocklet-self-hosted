@@ -1,0 +1,84 @@
+# Security hardening
+
+Use this checklist before exposing a self-hosted Mocklet installation to users.
+
+## Transport security
+
+- **Require TLS everywhere**: terminate HTTPS on port `443` for both `<domain>` and
+  `*.<mock_domain>`, and redirect HTTP (`80`) to HTTPS. See [DNS and TLS](dns-and-tls.md)
+  and [Use an existing reverse proxy](reverse-proxy.md).
+- **Encrypt database connections**: when MySQL runs outside the local container network,
+  enable TLS in the DSN (`tls=true` via `mysql.extraParams` in Helm or `mysql_params` in
+  Nomad).
+- **Enable HSTS only when all mock hosts use HTTPS**: `MOCKLET_WEB_HSTS` is `false` by
+  default. Setting `MOCKLET_WEB_HSTS=true` adds
+  `Strict-Transport-Security: max-age=31536000; includeSubDomains` to Web UI responses.
+  Because `includeSubDomains` covers every mock subdomain under `<domain>`, enable it only
+  when both the main domain and every mock host are served exclusively over HTTPS.
+
+## Network and proxy boundaries
+
+- **Keep `MOCKLET_TRUSTED_PROXIES` narrow**: list only the exact source IP or pod CIDR of
+  your reverse proxy or Ingress controller (for example `172.30.0.254/32` for Compose
+  Caddy, or the Ingress controller pod CIDR on Kubernetes). Any address in this list can
+  forge `X-Forwarded-For` and `X-Forwarded-Proto`, bypassing rate limits on sign-up,
+  password reset and first-run setup.
+- **Block direct access to internal ports**: keep ports `8080` (Mocklet), `3306` (MySQL)
+  and `6379` (Redis) off public interfaces. On Docker Engine versions before 28, also
+  isolate the VM from untrusted peers on the same LAN.
+- **Keep `/metrics` private**: in `--role=all`, `/metrics` is disabled on the public
+  `:8080` router. If you enable `MOCKLET_METRICS_ADDR`, that listener has no
+  authentication — expose it only on a private monitoring network. See
+  [Monitoring and logs](monitoring.md).
+- **Enable Kubernetes NetworkPolicies**: in the Helm chart, set `networkPolicy.enabled: true`
+  and restrict `networkPolicy.ingressFrom` to your Ingress controller namespace or pods.
+  Enable `networkPolicy.egress.enabled: true` to restrict outbound traffic to DNS (`53`),
+  MySQL, optional Redis and explicit `networkPolicy.egress.extraRules` (such as HTTPS `443`
+  for S3, Google OAuth, Resend or update checks, and SMTP `587`). Keep the chart's default
+  non-root, `readOnlyRootFilesystem: true`, dropped capabilities and
+  `serviceAccount.automount: false` settings.
+
+## Secrets and keys
+
+- **Store secrets outside Git**: keep `JWT_SECRET`, `MOCKLET_SECRET_KEY`, database
+  passwords, DNS API tokens, SMTP passwords, S3 keys and OAuth secrets in restricted
+  storage (`compose/.env` mode `0600`, Kubernetes Secrets via `existingSecret` / External
+  Secrets, or Nomad Variables / Vault).
+- **Back up `MOCKLET_SECRET_KEY`**: generate it with `openssl rand -base64 32` and store
+  an encrypted copy offline alongside your database backups. If `MOCKLET_SECRET_KEY` is
+  lost or changed, credentials saved in **Administration** cannot be decrypted and must be
+  re-entered.
+- **Treat `JWT_SECRET` changes carefully**: replacing `JWT_SECRET` immediately invalidates
+  all active user sessions.
+- **Protect the setup token and bootstrap variables**: restrict access to server logs
+  until first-run setup is complete (or set a private `MOCKLET_SETUP_TOKEN` of at least 32
+  characters, which Mocklet never logs). If you used `MOCKLET_ADMIN_EMAIL` and
+  `MOCKLET_ADMIN_PASSWORD` to bootstrap the first admin, remove both variables and
+  recreate the container or pod afterward.
+- **Scope third-party credentials**: limit DNS API tokens to editing the target DNS zone
+  only, and limit S3 credentials to object read/write/delete inside the single HAR bucket.
+
+## Access control
+
+- **Restrict registration**: set `SIGNUP_ENABLED=false` if only invited users should have
+  accounts, and set `ALLOWED_EMAIL_DOMAINS` to your organization's email domains (applies
+  to both email/password sign-up and Google OAuth). See [Sign-in and access control](sign-in.md).
+- **Use a least-privilege MySQL user**: do not connect Mocklet as MySQL `root`. Create a
+  dedicated user granted privileges only on the `mocklet` database. To separate schema
+  changes from runtime queries, point `MYSQL_DSN` at a DML-only user and pass a separate
+  `MYSQL_MIGRATION_DSN` with DDL privileges only to `mocklet-server migrate`.
+
+## Images, updates and vulnerability reporting
+
+- **Pin image tags**: set an explicit `vX.Y.Z` release tag (`MOCKLET_VERSION` in Compose,
+  `image.tag` in Helm, `image` in Nomad) instead of `latest`, and keep your deployment
+  files on the matching release.
+- **Back up before upgrading**: migrations are expand-only and run automatically (or via
+  the Helm hook Job or Nomad prestart task); to roll back across a schema change, restore
+  the pre-upgrade backup with the previous release.
+- **Track security fixes**: keep `MOCKLET_UPDATE_CHECK=on` (default) so administrators see
+  security update banners in the web UI, or subscribe to the release notes if your
+  installation is offline or sets `DO_NOT_TRACK=1`. See
+  [Telemetry and update checks](telemetry.md) and [Support policy](support-policy.md).
+- **Report vulnerabilities privately**: follow [SECURITY.md](../SECURITY.md) instead of
+  opening public issues.
