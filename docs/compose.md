@@ -1,0 +1,183 @@
+# Install Mocklet on a VM with Docker Compose
+
+This setup runs one Mocklet server with the web UI, API and mock runtime on one port.
+MySQL 8.4 stores the application database. The `mocklet_data` volume holds HAR files.
+Choose the bundled Caddy proxy below or [use your own reverse proxy](reverse-proxy.md).
+
+## Prepare the VM
+
+- Install [Docker Engine](https://docs.docker.com/engine/install/) 24+ with the Compose v2
+  plugin, OpenSSL, Git and curl. Check `docker compose version` and `docker info`.
+- Pick a public hostname such as `mocklet.example.com`. Create A records for
+  `mocklet.example.com` and `*.mocklet.example.com` pointing to the VM. Add matching
+  AAAA records only if the proxy is reachable over IPv6.
+- Allow inbound TCP 80 and 443 to the proxy. Restrict SSH to administrators. Block external
+  access to 8080, 3306 and 6379. On Engine versions before 28, also isolate the VM from
+  untrusted peers on the same LAN because of [Docker's localhost publishing limitation](https://docs.docker.com/engine/network/port-publishing/).
+- For Caddy, allow outbound access to the registries, Go modules, your DNS provider and
+  the ACME certificate authority. Create a [Cloudflare token](https://github.com/caddy-dns/cloudflare#configuration)
+  with Zone Read and DNS Edit limited to the relevant zones. Use DNS-only records for
+  this example. Caddy uses DNS-01 to issue and renew wildcard certificates.
+
+The main host, `api.mocklet.example.com` and `app.mocklet.example.com` serve the API and
+web UI. Other single labels route to mocks. For a separate mock suffix, set
+`MOCKLET_MOCK_DOMAIN` and point its wildcard at the VM. The bundled Caddyfile covers
+the main host and the mock wildcard. Add DNS and Caddy site names for `api.` and `app.`
+if you need those aliases outside the wildcard.
+
+## Configure and start
+
+<!-- TODO(release): image name -->
+The first release will announce the image repositories on Docker Hub and GHCR.
+Until then, `mocklet/mocklet-server` is a placeholder. Use the deployment files and
+image tag from the same release.
+
+```sh
+git clone https://gitlab.com/keystr0ke/mocklet-self-hosted.git
+cd mocklet-self-hosted/compose
+./scripts/init-env.sh
+```
+
+Run the rest of the commands from `compose/`. The script creates a private `.env`,
+generates the signing key, encryption key and two database passwords, and preserves
+existing values on reruns. Keep an encrypted backup of this file.
+
+Edit `.env`. Set `MOCKLET_DOMAIN` to your hostname, `MOCKLET_IMAGE` to the published
+repository without a tag, `MOCKLET_VERSION` to the release tag and `CADDY_DNS_TOKEN`
+to your DNS token. Check that `MOCKLET_SUBNET` is free on the VM. For a provider other
+than Cloudflare, see [Caddy settings](configuration.md#caddy).
+
+```sh
+docker compose --profile caddy up -d
+docker compose --profile caddy ps
+docker compose logs mocklet | grep -i "setup token"
+```
+
+The first start builds Caddy, initializes MySQL and runs migrations automatically.
+Caddy connects to `mocklet:8080` on the Compose network. The host binding stays
+on `127.0.0.1:8080` with either proxy choice. Wait for the certificate to be
+issued and keep the token private. Open
+`https://mocklet.example.com/setup` using your hostname, enter the token and create
+the first administrator. Choose email delivery, sign-up, Google sign-in and telemetry
+settings in the wizard or later in **Administration**. To provision an administrator
+without the wizard, see [configuration](configuration.md#first-administrator).
+
+Verify the API with your own hostname. After setup, the last response should have
+`setup_required` set to `false`.
+
+```sh
+curl -fsS https://mocklet.example.com/health
+curl -fsS https://mocklet.example.com/api/v1/version
+curl -fsS https://mocklet.example.com/api/v1/auth/setup/status
+```
+
+## Connect clients
+
+Use the public API origin without a trailing `/api/v1`.
+
+- Pass `--api-base-url https://mocklet.example.com` to the Mocklet CLI.
+- Set `MOCKLET_API_URL=https://mocklet.example.com` in the MCP server's environment
+  and restart the MCP server.
+- In the browser extension's settings, set the API address to `https://mocklet.example.com`.
+
+## Optional Redis
+
+One replica keeps sequence counters and OAuth state in memory. Redis can share that
+state between replicas. Multiple replicas also need shared HAR storage and separate
+routing. This Compose file is for a single VM.
+
+To use the included Redis, set `MOCKLET_REDIS=on`, keep `REDIS_ADDR=redis:6379`
+and run `docker compose --profile caddy --profile redis up -d`. The profile starts
+Redis and the setting tells Mocklet to use it. Keep the same profiles on subsequent
+commands. Omit `--profile caddy` throughout if you use your own proxy.
+
+## Back up
+
+Pause Mocklet so the [MySQL dump](https://dev.mysql.com/doc/refman/8.4/en/mysqldump.html)
+and the HAR archive reflect the same point in time. This causes a short outage.
+Choose a new private directory outside the checkout for each backup.
+
+```sh
+backup="$HOME/mocklet-$(date -u +%Y%m%dT%H%M%SZ)"
+(
+  set -eu
+  umask 077
+  mkdir "$backup"
+  cp .env "$backup/.env"
+  docker compose stop mocklet
+  trap 'docker compose start mocklet' EXIT
+  docker compose exec -T mysql sh -c '
+    MYSQL_PWD="$MYSQL_PASSWORD" mysqldump -u "$MYSQL_USER" --single-transaction \
+      --no-tablespaces --set-gtid-purged=OFF "$MYSQL_DATABASE"
+  ' > "$backup/mysql.sql"
+  docker compose run --rm --no-deps -T --entrypoint tar mocklet -C /data -czf - . \
+    > "$backup/data.tar.gz"
+)
+```
+
+Check that the commands succeeded, verify the archive with `tar -tzf "$backup/data.tar.gz"`
+and test a restore. Encrypt the backup and store it off the VM. Include the release
+version and any custom proxy configuration. Without the original `MOCKLET_SECRET_KEY`,
+saved credentials must be entered again.
+
+## Restore
+
+Use a fresh VM or an empty Compose project with the original release and **empty volumes**.
+Copy the decrypted backup to a private directory. Set `backup` to that directory.
+Restore the database and files before starting Mocklet. The server image runs the
+archive tool as UID 1000, the owner of `/data`.
+
+```sh
+(
+  set -eu
+  umask 077
+  cp "$backup/.env" .env
+  chmod 600 .env
+  docker compose up -d --wait mysql
+  docker compose exec -T mysql sh -c '
+    MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"
+  ' < "$backup/mysql.sql"
+  docker compose run --rm --no-deps -T --entrypoint tar mocklet -C /data -xzf - \
+    < "$backup/data.tar.gz"
+  docker compose --profile caddy up -d
+)
+```
+
+Check `/health`, sign in and open a saved HAR. Caddy can issue fresh certificates
+with the restored DNS token.
+
+## Upgrade
+
+[Back up](#back-up) first. Read the release notes, update the deployment files and
+`MOCKLET_VERSION` in `.env`, and compare new options in `.env.example`. Keep your keys.
+
+```sh
+docker compose pull mysql mocklet
+docker compose --profile caddy up -d --build
+docker compose --profile caddy ps
+```
+
+Mocklet applies pending migrations at startup. Check `/health` and the `version` field
+of `/api/v1/version`. To roll back a schema change, restore the pre-upgrade backup
+with the previous release.
+
+## Uninstall
+
+Run `docker compose --profile caddy --profile redis down` to remove containers and
+networks while retaining named volumes. **Adding `-v` permanently deletes the database,
+HAR files and Caddy state.** After verifying a backup, use that option if you intend
+to erase the installation. Revoke the DNS token and securely remove `.env` when done.
+
+## Troubleshooting
+
+| Symptom | Check |
+|---|---|
+| MySQL stays unhealthy | Inspect `docker compose logs mysql`. Changing passwords in `.env` does not update an initialized database. Restore the original values. |
+| Mocklet fails to start | Check `docker compose logs mocklet` for migration or key errors. Check for subnet overlaps and port conflicts. |
+| Certificate errors | Check both DNS records and `docker compose --profile caddy logs caddy`. Verify token permissions and DNS propagation. |
+| Mocks return 404 | Verify the wildcard, one-label hostname and original `Host` header. The API and app aliases take priority. |
+| No setup token | Check `/api/v1/auth/setup/status`. Setup closes once an administrator exists. While pending, `docker compose restart mocklet` logs the generated token again. |
+| HAR storage unavailable | Check that `/data` is mounted and writable by UID 1000, especially after restoring files. |
+
+Redact credentials, tokens and private data before sharing logs. Rendered Compose
+configuration can also contain secrets. Use `docker compose config --quiet` to validate it.
