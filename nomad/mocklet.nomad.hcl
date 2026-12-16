@@ -130,6 +130,12 @@ variable "http_port" {
   description = "Static host port. 0 lets Nomad pick a dynamic port (use service discovery in the proxy)."
 }
 
+variable "metrics" {
+  type        = bool
+  default     = false
+  description = "Serve Prometheus metrics on a separate port, registered as the service <service_name>-metrics."
+}
+
 variable "traefik" {
   type        = bool
   default     = true
@@ -210,7 +216,7 @@ locals {
     MOCKLET_REDIS           = var.redis_addr == "" ? "off" : "on"
     REDIS_ADDR              = var.redis_addr
     HAR_STORAGE             = var.har_storage == "s3" ? "s3" : "filesystem"
-  })
+  }, var.metrics ? { MOCKLET_METRICS_ADDR = ":9090" } : {})
 
   # Sets $mysql to host:port. A missing service renders a host name that says
   # so in the server's connection error instead of silently using 127.0.0.1.
@@ -269,6 +275,13 @@ job "mocklet" {
         }
       }
       dynamic "port" {
+        for_each = var.metrics ? ["metrics"] : []
+        labels   = [port.value]
+        content {
+          to = 9090
+        }
+      }
+      dynamic "port" {
         for_each = var.http_port > 0 ? ["http"] : []
         labels   = [port.value]
         content {
@@ -297,6 +310,16 @@ job "mocklet" {
       interval = "10m"
       delay    = "15s"
       mode     = "delay"
+    }
+
+    dynamic "service" {
+      for_each = var.metrics ? ["metrics"] : []
+      content {
+        name     = "${var.service_name}-metrics"
+        port     = "metrics"
+        provider = var.service_provider
+        tags     = ["prometheus", "traefik.enable=false"]
+      }
     }
 
     service {
@@ -358,7 +381,7 @@ job "mocklet" {
       config {
         image = var.image
         args  = ["serve", "--role=all"]
-        ports = ["http"]
+        ports = concat(["http"], var.metrics ? ["metrics"] : [])
       }
 
       env = merge(local.common_env, {

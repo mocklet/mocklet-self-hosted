@@ -179,6 +179,7 @@ helm_lint:
       expect_fail "missing mysql.host" --set mysql.host=
       expect_fail "ingress without trustedProxies" --set trustedProxies=
       expect_fail "TLS without secretName" --set ingress.tls.secretName=
+      expect_fail "metrics port equal to the HTTP port" --set metrics.enabled=true --set metrics.port=8080
   artifacts:
     paths:
       - rendered-manifests/

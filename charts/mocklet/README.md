@@ -320,6 +320,14 @@ podDisruptionBudget:
   minAvailable: 1
 ```
 
+## Monitoring
+
+Set `metrics.enabled: true` to serve the metrics of all roles on port 9090 of the pod
+and the Service (never through the Ingress). The server answers only loopback and
+private-network addresses, which covers in-cluster Prometheus. With the Prometheus
+Operator, also set `metrics.serviceMonitor.enabled: true` and the label your Prometheus
+selects. Readiness uses `/health` (MySQL and Redis); liveness only checks the TCP port.
+
 ## Backups
 
 Back up three things together:
@@ -411,6 +419,11 @@ dump and HAR backup, and deploy the previous release tag.
 | `service.type` | string | `"ClusterIP"` | Kubernetes Service type. |
 | `service.port` | int | `8080` | Service port targeting container port `8080`. |
 | `service.annotations` | object | `{}` | Annotations on the Service. |
+| `metrics.enabled` | bool | `false` | Serve Prometheus metrics on a separate container and Service port (`MOCKLET_METRICS_ADDR`). |
+| `metrics.port` | int | `9090` | Metrics port. |
+| `metrics.serviceMonitor.enabled` | bool | `false` | Create a Prometheus Operator `ServiceMonitor` (needs its CRDs). |
+| `metrics.serviceMonitor.interval` | string | `30s` | Scrape interval. |
+| `metrics.serviceMonitor.labels` | object | `{}` | Extra labels, for example the one your Prometheus selects on. |
 | `ingress.enabled` | bool | `false` | Create a `networking.k8s.io/v1` Ingress. |
 | `ingress.className` | string | `""` | IngressClass name. |
 | `ingress.annotations` | object | `{}` | Annotations on the Ingress. |
@@ -430,6 +443,7 @@ dump and HAR backup, and deploy the previous release tag.
 | `podDisruptionBudget.maxUnavailable` | int/string | unset | Maximum unavailable pods for the PDB (do not set together with `minAvailable`). |
 | `networkPolicy.enabled` | bool | `false` | Create a `networking.k8s.io/v1` NetworkPolicy. |
 | `networkPolicy.ingressFrom` | list | `[]` | Allowed ingress peers to port `8080` (empty allows any peer to `8080`). |
+| `networkPolicy.metricsFrom` | list | `[]` | Allowed peers to the metrics port when `metrics.enabled` (empty allows any peer). |
 | `networkPolicy.egress.enabled` | bool | `false` | Enable egress rules (DNS 53, MySQL, optional Redis and `extraRules`). Everything else is blocked, including HTTPS 443 needed for S3, Google sign-in, the update check and telemetry: add it via `extraRules`. |
 | `networkPolicy.egress.mysqlTo` | list | `[]` | Optional destination selectors for MySQL egress. |
 | `networkPolicy.egress.redisPort` | int | `6379` | Redis TCP port for egress when `redis.enabled` is `true`. |

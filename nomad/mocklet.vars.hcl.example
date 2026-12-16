@@ -28,6 +28,10 @@ traefik              = true
 traefik_certresolver = "letsencrypt"
 # http_port = 8080
 
+# Prometheus metrics on a separate port, registered as the service "mocklet-metrics".
+# Only private-network callers are answered. See docs/nomad.md#metrics.
+metrics = false
+
 # Non-secret settings. See docs/configuration.md.
 env = {
   # EMAIL_PROVIDER = "smtp"

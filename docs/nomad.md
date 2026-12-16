@@ -165,6 +165,17 @@ Health checks call `/health`, which also checks MySQL (and Redis). After a datab
 outage of more than about two minutes Nomad restarts the allocations; they come back
 once the database is reachable.
 
+## Metrics
+
+Set `metrics = true` in the variable file to serve Prometheus metrics on a separate
+port, registered as the service `mocklet-metrics` with the tag `prometheus`. Point
+Prometheus' [Nomad service discovery](https://prometheus.io/docs/prometheus/latest/configuration/configuration/#nomad_sd_config)
+at it, or [Consul service discovery](https://prometheus.io/docs/prometheus/latest/configuration/configuration/#consul_sd_config)
+when `service_provider = "consul"`. The port is bound on the client's host
+interface, and the server answers only loopback and private-network addresses, so
+Prometheus must reach the node on a private address. Set metrics only with
+`metrics = true`: the port is not mapped otherwise.
+
 ## Back up
 
 Stop Mocklet so the database dump and the HAR files reflect the same point in time.
