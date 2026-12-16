@@ -116,3 +116,8 @@ the exact URI with your Google OAuth client.
 Changing the email provider or SMTP destination clears saved credentials unless
 you supply new ones. Environment-provided secrets also lock the connection settings.
 If the encryption key is lost, re-enter the saved credentials.
+
+## Guides
+
+Topic guides (DNS and TLS, sign-in, email, storage, sizing, monitoring, security,
+Kubernetes providers, troubleshooting) are listed in the [README](../README.md#quick-start).
