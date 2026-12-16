@@ -1,0 +1,76 @@
+{{- if .Values.ingress.enabled -}}
+{{- $fullName := include "mocklet.fullname" . -}}
+{{- $domain := include "mocklet.domain" . -}}
+{{- $mockDomain := include "mocklet.mockDomain" . -}}
+{{- $wildcardHost := printf "*.%s" $mockDomain -}}
+{{- $extraHosts := list -}}
+{{- if ne $mockDomain $domain -}}
+  {{- /* api. and app. are not covered by the mock wildcard when mockDomain differs. */ -}}
+  {{- $extraHosts = list (printf "api.%s" $domain) (printf "app.%s" $domain) -}}
+{{- end -}}
+{{- $extraHosts = concat $extraHosts (.Values.ingress.extraHosts | default list) | uniq -}}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $fullName }}
+  labels:
+    {{- include "mocklet.labels" . | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . | quote }}
+  {{- end }}
+  {{- if or .Values.ingress.tls.enabled .Values.ingress.tls.extraTls }}
+  tls:
+    {{- if .Values.ingress.tls.enabled }}
+    - hosts:
+        - {{ $domain | quote }}
+        - {{ $wildcardHost | quote }}
+        {{- range $extraHosts }}
+        - {{ . | quote }}
+        {{- end }}
+      {{- with .Values.ingress.tls.secretName }}
+      secretName: {{ . | quote }}
+      {{- end }}
+    {{- end }}
+    {{- with .Values.ingress.tls.extraTls }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- end }}
+  rules:
+    - host: {{ $domain | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $fullName }}
+                port:
+                  name: http
+    - host: {{ $wildcardHost | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $fullName }}
+                port:
+                  name: http
+    {{- range $extraHosts }}
+    - host: {{ . | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $fullName }}
+                port:
+                  name: http
+    {{- end }}
+{{- end }}

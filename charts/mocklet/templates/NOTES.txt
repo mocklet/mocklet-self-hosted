@@ -1,0 +1,36 @@
+{{- $fullName := include "mocklet.fullname" . -}}
+{{- $domain := include "mocklet.domain" . -}}
+{{- $mockDomain := include "mocklet.mockDomain" . -}}
+Mocklet has been deployed to namespace {{ .Release.Namespace }}.
+
+1. Wait for the Deployment to become ready:
+
+  kubectl -n {{ .Release.Namespace }} rollout status deploy/{{ $fullName }}
+
+2. Get the first-run setup token from the server logs (keep it private):
+
+  kubectl -n {{ .Release.Namespace }} logs deploy/{{ $fullName }} | grep -i "setup token"
+
+  (If you supplied MOCKLET_SETUP_TOKEN via extraEnv/extraEnvFrom, use that value
+  directly — Mocklet never logs an operator-supplied token.)
+
+3. Open the setup wizard to create the first administrator:
+
+  https://{{ $domain }}/setup
+
+4. Verify DNS and TLS cover both {{ $domain }} and *.{{ $mockDomain }}.
+{{- if not .Values.ingress.enabled }}
+
+  Note: ingress.enabled is false. Expose Service {{ $fullName }} (port {{ .Values.service.port }})
+  behind your ingress controller or Gateway and set trustedProxies to the proxy pod CIDR.
+{{- else if not .Values.trustedProxies }}
+
+  Note: trustedProxies is empty. Set trustedProxies to your ingress controller's pod CIDR
+  so Mocklet trusts X-Forwarded-For and X-Forwarded-Proto headers.
+{{- end }}
+{{- if not .Values.existingSecret }}
+
+  Important: back up Secret {{ include "mocklet.secretName" . }} in namespace {{ .Release.Namespace }}.
+  Without the original secretKey (MOCKLET_SECRET_KEY), credentials saved in Administration
+  must be entered again.
+{{- end }}

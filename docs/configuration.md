@@ -1,9 +1,14 @@
 # Configuration
 
-Run `./scripts/init-env.sh` from `compose/` and edit `.env`. Compose gives exported
-shell variables precedence over the file. The Compose file passes each service only the
-settings it needs. Re-run `docker compose up -d` with your original profiles after
-editing. Keep `.env` private and backed up.
+Mocklet reads its runtime configuration from environment variables.
+
+- **Docker Compose**: run `./scripts/init-env.sh` from `compose/` and edit `.env`.
+  Compose gives exported shell variables precedence over the file and passes each
+  service only the settings it needs. Re-run `docker compose up -d` with your original
+  profiles after editing. Keep `.env` private and backed up.
+- **Kubernetes (Helm)**: configure core settings through [`charts/mocklet/values.yaml`](../charts/mocklet/values.yaml)
+  and pass optional overrides (email, Google sign-in, telemetry, setup token) via
+  `extraEnv` or `extraEnvFrom`. See the [Helm chart README](../charts/mocklet/README.md).
 
 ## Server and database
 
@@ -31,8 +36,11 @@ The first release will announce the image names on Docker Hub and GHCR.
 | `REDIS_ADDR` | `redis:6379` | Redis host and port when enabled. |
 | `MOCKLET_HTTP_ADDR` | Fixed at `:8080` | Listener inside the container. |
 | `MOCKLET_DATA_DIR` | Fixed at `/data` | Persistent files, including `/data/har`. |
+| `HAR_STORAGE` | Auto (`filesystem` via `/data`) | Template HAR backend: `filesystem`, `s3` or `none`. Set `s3` (with `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`) for multi-replica Kubernetes deployments without a `ReadWriteMany` volume. |
+| `MOCKLET_AUTO_MIGRATE` | `true` in Compose (`false` in Helm when the migration Job is enabled) | Run embedded MySQL migrations at startup (`true`/`false`). |
+| `MOCKLET_LEADER_ELECTION` | `true` | Coordinate background workers across replicas via MySQL `GET_LOCK` (per MySQL server instance, not shared across Galera/multi-primary clusters). |
 | `MODE` | Fixed at `Prod` | Production mode. |
-| `MOCKLET_DISTRIBUTION` | Fixed at `compose` | Install method for update checks and telemetry. |
+| `MOCKLET_DISTRIBUTION` | Fixed at `compose` (or `helm` in the Helm chart) | Install method for update checks and telemetry. |
 
 Compose runs `serve --role=all` with automatic migrations. The fixed settings and
 DSN are defined in `docker-compose.yml`. Changing MySQL initialization passwords

@@ -1,0 +1,289 @@
+# Default values for mocklet.
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+
+# Deployment mode. v1 supports "all" (one Deployment running auth, management,
+# runtime and web UI on port 8080). Templates are structured for split roles in a future release.
+mode: all
+
+# Number of mocklet-server replicas.
+# Running more than 1 replica requires Redis (redis.enabled=true) AND shared HAR
+# storage (s3.enabled=true OR persistence.accessModes containing ReadWriteMany).
+replicaCount: 1
+
+image:
+  # Placeholder repository until the first release announces the published image name.
+  repository: mocklet/mocklet-server
+  # Overrides the image tag whose default is the chart appVersion.
+  tag: ""
+  pullPolicy: IfNotPresent
+  # Image pull secrets for private registries (string or { name: ... }).
+  pullSecrets: []
+  # - name: regcred
+
+nameOverride: ""
+fullnameOverride: ""
+
+# Public API and web UI hostname without scheme, wildcard or path (required).
+# Example: mocklet.example.com
+domain: ""
+
+# Optional base domain for mock hosts (<label>.<mockDomain>).
+# Defaults to domain when empty.
+mockDomain: ""
+
+# Public web origin used for links and Google OAuth sign-in.
+# Defaults to https://<domain> when empty.
+publicUrl: ""
+
+# Comma-separated CIDRs or IPs of trusted reverse proxies / ingress controller pods
+# allowed to supply X-Forwarded-For and X-Forwarded-Proto (MOCKLET_TRUSTED_PROXIES).
+# Example: "10.244.0.0/16"
+trustedProxies: ""
+
+# Coordinate background workers across replicas using MySQL GET_LOCK (MOCKLET_LEADER_ELECTION).
+leaderElection: true
+
+# Name of an existing Secret in the release namespace holding jwtSecret, secretKey
+# and (unless mysql.existingSecret is set) mysqlPassword.
+# When empty, the chart creates a Secret and uses Helm lookup to preserve generated
+# keys across upgrades.
+existingSecret: ""
+
+# Key names read from existingSecret.
+existingSecretKeys:
+  jwtSecret: jwtSecret
+  secretKey: secretKey
+  mysqlPassword: mysqlPassword
+
+# Optional explicit values when the chart manages the Secret (existingSecret is empty).
+# Leave empty to let the chart generate and preserve stable values across upgrades.
+secrets:
+  # Signing key for login JWTs (JWT_SECRET).
+  jwtSecret: ""
+  # Base64-encoded 32-byte encryption key for Administration secrets (MOCKLET_SECRET_KEY).
+  # Generate with: openssl rand -base64 32
+  secretKey: ""
+
+# External MySQL 8.4 database (no bundled MySQL subchart).
+mysql:
+  # MySQL hostname or Kubernetes Service DNS name (required).
+  host: ""
+  port: 3306
+  database: mocklet
+  user: mocklet
+  # Password for mysql.user (required unless existingSecret or mysql.existingSecret is set).
+  password: ""
+  # Optional separate Secret holding the MySQL password (overrides existingSecret for MySQL).
+  existingSecret: ""
+  # Key in mysql.existingSecret containing the password.
+  existingSecretKey: mysqlPassword
+  # Extra DSN query parameters appended after parseTime=true (e.g. "tls=true").
+  extraParams: ""
+
+# Optional external Redis instance.
+# Required when replicaCount > 1; disabled by default for a single replica (MOCKLET_REDIS=off).
+redis:
+  enabled: false
+  # Redis host:port (required when redis.enabled is true). Example: redis-master:6379
+  addr: ""
+
+# PersistentVolumeClaim mounted at /data (MOCKLET_DATA_DIR) for local filesystem HAR storage.
+# When running replicaCount > 1 without S3, accessModes must include ReadWriteMany.
+persistence:
+  enabled: true
+  # Set to "-" to disable dynamic provisioning (storageClassName: "").
+  # Leave empty to use the cluster default StorageClass.
+  storageClass: ""
+  accessModes:
+    - ReadWriteOnce
+  size: 5Gi
+  # Use an existing PersistentVolumeClaim instead of creating one.
+  existingClaim: ""
+  annotations: {}
+
+# Optional S3-compatible object storage for HAR files (HAR_STORAGE=s3).
+# Recommended for multi-replica deployments (persistence.enabled can be set to false).
+s3:
+  enabled: false
+  endpoint: ""
+  bucket: ""
+  region: ""
+  # Credentials used when s3.existingSecret is empty.
+  accessKeyId: ""
+  secretAccessKey: ""
+  # Existing Secret holding S3 credentials.
+  existingSecret: ""
+  existingSecretKeys:
+    accessKeyId: accessKeyId
+    secretAccessKey: secretAccessKey
+
+# Database schema migrations.
+migrate:
+  job:
+    # Run `mocklet-server migrate` as a pre-install/pre-upgrade Helm hook Job.
+    # When true, MOCKLET_AUTO_MIGRATE is set to "false" on the Deployment.
+    # When false, MOCKLET_AUTO_MIGRATE is set to "true" so the server migrates on startup.
+    enabled: true
+    backoffLimit: 3
+    activeDeadlineSeconds: 600
+    # Optional overrides for MOCKLET_MIGRATE_DB_WAIT and MOCKLET_MIGRATE_LOCK_WAIT.
+    dbWait: ""
+    lockWait: ""
+    # Optional pre-existing ServiceAccount for the migration Job.
+    serviceAccountName: ""
+    annotations: {}
+    podAnnotations: {}
+    resources: {}
+    nodeSelector: {}
+    tolerations: []
+    affinity: {}
+
+# Additional environment variables for the mocklet-server container.
+# Use this for optional settings such as email, Google OAuth, telemetry, update checks,
+# DO_NOT_TRACK or MOCKLET_SETUP_TOKEN.
+extraEnv: []
+  # - name: DO_NOT_TRACK
+  #   value: "1"
+  # - name: MOCKLET_TELEMETRY
+  #   value: "off"
+  # - name: MOCKLET_UPDATE_CHECK
+  #   value: "on"
+  # - name: EMAIL_PROVIDER
+  #   value: "smtp"
+  # - name: EMAIL_FROM
+  #   value: "Mocklet <noreply@example.com>"
+  # - name: SMTP_HOST
+  #   value: "smtp.example.com"
+  # - name: SMTP_PORT
+  #   value: "587"
+  # - name: SMTP_TLS
+  #   value: "starttls"
+  # - name: GOOGLE_CLIENT_ID
+  #   value: "your-client-id.apps.googleusercontent.com"
+  # - name: GOOGLE_REDIRECT_URL
+  #   value: "https://mocklet.example.com/api/v1/auth/google/callback"
+  # - name: MOCKLET_SETUP_TOKEN
+  #   valueFrom:
+  #     secretKeyRef:
+  #       name: mocklet-setup
+  #       key: setupToken
+
+# Additional envFrom sources (Secrets or ConfigMaps) for the mocklet-server container.
+extraEnvFrom: []
+  # - secretRef:
+  #     name: mocklet-smtp-credentials
+
+serviceAccount:
+  create: true
+  automount: false
+  annotations: {}
+  name: ""
+
+podAnnotations: {}
+podLabels: {}
+
+# Deployment update strategy.
+# When empty, defaults to Recreate for single-replica RWO PVC deployments and RollingUpdate otherwise.
+deploymentStrategy: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+service:
+  type: ClusterIP
+  port: 8080
+  annotations: {}
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+    # Match Mocklet's 110 MiB HAR upload limit when using ingress-nginx:
+    # nginx.ingress.kubernetes.io/proxy-body-size: "110m"
+  # Additional hostnames to route to Mocklet (beyond <domain> and *.<mockDomain>).
+  extraHosts: []
+  tls:
+    enabled: true
+    # Secret containing a wildcard TLS certificate covering both <domain> and *.<mockDomain>.
+    secretName: ""
+    # Additional spec.tls entries (for example, a separate certificate when mockDomain differs from domain).
+    extraTls: []
+
+startupProbe:
+  enabled: true
+  httpGet:
+    path: /health
+    port: http
+  initialDelaySeconds: 5
+  periodSeconds: 5
+  timeoutSeconds: 3
+  # Up to 15 minutes: with migrate.job.enabled=false the server migrates on startup
+  # (waiting up to 3m for MySQL and 10m for the migration lock), and restarting it
+  # mid-migration is unsafe.
+  failureThreshold: 180
+
+# TCP only: /health also checks MySQL and Redis, and a database outage must not
+# restart every pod. Readiness uses /health to take pods out of rotation instead.
+livenessProbe:
+  enabled: true
+  tcpSocket:
+    port: http
+  periodSeconds: 15
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+readinessProbe:
+  enabled: true
+  httpGet:
+    path: /health
+    port: http
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+resources: {}
+  # requests:
+  #   cpu: 100m
+  #   memory: 128Mi
+  # limits:
+  #   memory: 512Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+podDisruptionBudget:
+  enabled: false
+  minAvailable: 1
+  # maxUnavailable: 1
+
+networkPolicy:
+  enabled: false
+  # Peers allowed to reach port 8080. Leave empty to allow ingress from any peer.
+  ingressFrom: []
+    # - namespaceSelector:
+    #     matchLabels:
+    #       kubernetes.io/metadata.name: ingress-nginx
+  egress:
+    # Set true to enforce egress rules (DNS, MySQL, optional Redis and extraRules).
+    enabled: false
+    # Optional destination selectors for MySQL egress.
+    mysqlTo: []
+    # Optional destination selectors and port for Redis egress (when redis.enabled is true).
+    redisPort: 6379
+    redisTo: []
+    # Additional raw egress rules (e.g. HTTPS 443 for S3/OAuth/telemetry, SMTP 587).
+    extraRules: []

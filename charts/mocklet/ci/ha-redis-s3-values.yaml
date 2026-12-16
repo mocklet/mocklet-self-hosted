@@ -1,0 +1,54 @@
+# CI test values: multi-replica HA setup with Redis, S3 HAR storage,
+# separate MySQL Secret, migration Job, PodDisruptionBudget and NetworkPolicy.
+replicaCount: 2
+
+domain: mocklet.example.com
+trustedProxies: "10.244.0.0/16"
+
+mysql:
+  host: mysql-primary.database.svc.cluster.local
+  existingSecret: mysql-credentials
+  existingSecretKey: mysql-password
+
+redis:
+  enabled: true
+  addr: redis-master.cache.svc.cluster.local:6379
+
+persistence:
+  enabled: false
+
+s3:
+  enabled: true
+  endpoint: https://s3.example.com
+  bucket: mocklet-har
+  region: us-east-1
+  accessKeyId: "ci-placeholder-access-key"
+  secretAccessKey: "ci-placeholder-secret-key"
+
+migrate:
+  job:
+    enabled: true
+    dbWait: "2m"
+    lockWait: "5m"
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "110m"
+  tls:
+    enabled: true
+    secretName: mocklet-wildcard-tls
+
+networkPolicy:
+  enabled: true
+  egress:
+    enabled: true
+    extraRules:
+      - ports:
+          - protocol: TCP
+            port: 443
