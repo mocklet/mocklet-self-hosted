@@ -11,6 +11,7 @@ files and installation guides in this repository.
 |---|---|---|
 | [`compose/`](compose/) | Docker Compose setup for a single VM | available in the first release |
 | [`charts/mocklet/`](charts/mocklet/) | Helm chart for Kubernetes | available in the first release |
+| [`compose/runner/`](compose/runner/), [`charts/mocklet-runner/`](charts/mocklet-runner/) | Hybrid runner for Mocklet Cloud workspaces (Compose and Helm) | available in the first release |
 | [`nomad/`](nomad/) | Nomad job files (Mocklet, example MySQL and Traefik) | available in the first release |
 | [`docs/`](docs/) | Installation, upgrade and operations guides | available in the first release |
 
@@ -53,6 +54,7 @@ Keep the token and `.env` private.
 - [Audit log](docs/audit-log.md)
 - [Troubleshooting](docs/troubleshooting.md)
 - [Move templates from Mocklet Cloud](docs/migrate-from-cloud.md)
+- [Serve Mocklet Cloud mocks inside your network with the hybrid runner](docs/hybrid-runner.md)
 - [Check supported versions](docs/support-policy.md)
 
 ## Licenses

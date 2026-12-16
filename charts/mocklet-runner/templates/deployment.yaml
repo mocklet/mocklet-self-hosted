@@ -1,0 +1,126 @@
+{{- include "runner.validate" . -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "runner.fullname" . }}
+  labels:
+    {{- include "runner.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  {{- if and (include "runner.persistentCache" .) (not (has "ReadWriteMany" (.Values.cache.persistence.accessModes | default (list)))) }}
+  strategy:
+    type: Recreate
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "runner.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "runner.labels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- $annotations := deepCopy (.Values.podAnnotations | default dict) }}
+      {{- if not .Values.runner.existingSecret }}
+      {{- /* Roll the pods when the token changes. */}}
+      {{- $_ := set $annotations "checksum/token" (.Values.runner.token | sha256sum) }}
+      {{- end }}
+      {{- with $annotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- with (include "runner.imagePullSecrets" .) }}
+      {{- . | nindent 6 }}
+      {{- end }}
+      serviceAccountName: {{ include "runner.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.serviceAccount.automount }}
+      {{- with .Values.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: runner
+          image: {{ include "runner.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - serve
+            - --role=runtime
+          ports:
+            - name: http
+              containerPort: 8081
+              protocol: TCP
+          env:
+            - name: MOCKLET_RUNTIME_SOURCE
+              value: cloud
+            - name: MOCKLET_RUNNER_TOKEN_FILE
+              value: /var/run/mocklet/runner/token
+            {{- with .Values.runner.cloudUrl }}
+            - name: MOCKLET_CLOUD_URL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.runner.syncInterval }}
+            - name: MOCKLET_RUNNER_SYNC_INTERVAL
+              value: {{ . | quote }}
+            {{- end }}
+            - name: MOCKLET_RUNNER_PATH_ROUTING
+              value: {{ ternary "on" "off" .Values.runner.pathRouting | quote }}
+            - name: MOCKLET_RUNNER_CACHE_DIR
+              value: {{ ternary "/data/runner-cache" "off" .Values.cache.enabled | quote }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- if .Values.readinessProbe.enabled }}
+          readinessProbe:
+            {{- omit .Values.readinessProbe "enabled" | toYaml | nindent 12 }}
+          {{- end }}
+          {{- if .Values.livenessProbe.enabled }}
+          livenessProbe:
+            {{- omit .Values.livenessProbe "enabled" | toYaml | nindent 12 }}
+          {{- end }}
+          {{- with .Values.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: token
+              mountPath: /var/run/mocklet/runner
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: token
+          secret:
+            secretName: {{ include "runner.secretName" . }}
+            defaultMode: 0400
+            items:
+              - key: {{ include "runner.secretKey" . }}
+                path: token
+        - name: tmp
+          emptyDir: {}
+        - name: data
+          {{- if include "runner.persistentCache" . }}
+          persistentVolumeClaim:
+            claimName: {{ include "runner.pvcName" . }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

@@ -1,0 +1,128 @@
+# Default values for mocklet-runner.
+#
+# The runner pulls the active mocks of one Mocklet Cloud workspace with a
+# read-only runner token and serves them inside the cluster. It needs no
+# database and sends no traffic data back to the cloud.
+
+# Replicas sync independently; response sequences are per replica.
+replicaCount: 1
+
+image:
+  # Server image on Docker Hub (mirror: ghcr.io/mocklet/mocklet).
+  repository: mocklet/mocklet
+  # Overrides the image tag whose default is the chart appVersion.
+  tag: ""
+  pullPolicy: IfNotPresent
+  # Image pull secrets for private registries (string or { name: ... }).
+  pullSecrets: []
+
+nameOverride: ""
+fullnameOverride: ""
+
+runner:
+  # Runner token (mrt_...) from Workspace settings > Runners. Prefer
+  # existingSecret so the token stays out of values files.
+  token: ""
+  # Existing Secret with the token; the chart then creates no Secret.
+  existingSecret: ""
+  existingSecretKey: token
+  # Cloud API base URL. Empty uses the image default (https://api.mocklet.io).
+  cloudUrl: ""
+  # How often to sync with the cloud (Go duration, at least 5s). Empty: 30s.
+  syncInterval: ""
+  # Also serve mocks at /_m/<mock_id>/..., so no wildcard DNS is needed.
+  pathRouting: true
+
+# Disk cache of the synced mocks, so a restarted runner serves before the cloud
+# answers. Without persistence it lives in an emptyDir and survives container
+# restarts but not pod rescheduling.
+cache:
+  enabled: true
+  persistence:
+    # Needs replicaCount: 1 with a ReadWriteOnce volume.
+    enabled: false
+    existingClaim: ""
+    storageClass: ""
+    accessModes:
+      - ReadWriteOnce
+    size: 1Gi
+    annotations: {}
+
+service:
+  type: ClusterIP
+  port: 80
+  annotations: {}
+
+# Mocks are reached by host (<mock_id>.<wildcardHost>) or, with
+# runner.pathRouting, by path (https://<host>/_m/<mock_id>/...).
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  # Host for path routing, for example mocks.example.com.
+  host: ""
+  # Base domain for host routing; the chart adds the "*." rule. Needs a
+  # wildcard DNS record and certificate.
+  wildcardHost: ""
+  tls:
+    enabled: false
+    # Secret with a certificate for host (and *.wildcardHost when set).
+    secretName: ""
+
+# Extra environment variables for the runner container.
+extraEnv: []
+
+serviceAccount:
+  create: true
+  automount: false
+  annotations: {}
+  name: ""
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+# /health is 503 while the runner starts and after its token is rejected, so
+# the pod leaves the Service instead of answering with an empty mock set.
+readinessProbe:
+  enabled: true
+  httpGet:
+    path: /health
+    port: http
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+# A rejected token is not fixed by a restart: liveness only checks the port.
+livenessProbe:
+  enabled: true
+  tcpSocket:
+    port: http
+  periodSeconds: 15
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+resources: {}
+  # requests:
+  #   cpu: 50m
+  #   memory: 64Mi
+  # limits:
+  #   memory: 512Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

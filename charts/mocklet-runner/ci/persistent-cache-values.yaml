@@ -1,0 +1,7 @@
+runner:
+  token: mrt_ci_example
+  pathRouting: false
+cache:
+  persistence:
+    enabled: true
+    size: 2Gi

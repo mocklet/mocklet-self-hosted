@@ -49,6 +49,11 @@ compose_config:
     - docker compose -f compose/docker-compose.yml --profile caddy config --quiet
     - docker compose -f compose/docker-compose.yml --profile redis config --quiet
     - docker compose -f compose/docker-compose.yml --profile caddy --profile redis config --quiet
+    - cp compose/runner/.env.example compose/runner/.env
+    # The runner refuses to start without a token: config must fail while it is empty.
+    - "! docker compose -f compose/runner/docker-compose.yml config --quiet 2>/dev/null"
+    - sed -i 's/^MOCKLET_RUNNER_TOKEN=$/MOCKLET_RUNNER_TOKEN=mrt_ci_example/' compose/runner/.env
+    - docker compose -f compose/runner/docker-compose.yml config --quiet
 
 shellcheck:
   stage: check
@@ -155,12 +160,14 @@ helm_lint:
     - |
       set -eu
       mkdir -p rendered-manifests
-      for f in charts/mocklet/ci/*.yaml; do
-        name=$(basename "$f" .yaml)
-        echo "=== helm lint: $f ==="
-        helm lint --strict charts/mocklet -f "$f"
-        echo "=== helm template: $f ==="
-        helm template mocklet charts/mocklet -f "$f" --namespace mocklet > "rendered-manifests/${name}.yaml"
+      for chart in mocklet mocklet-runner; do
+        for f in charts/$chart/ci/*.yaml; do
+          name=$(basename "$f" .yaml)
+          echo "=== helm lint: $f ==="
+          helm lint --strict "charts/$chart" -f "$f"
+          echo "=== helm template: $f ==="
+          helm template "$chart" "charts/$chart" -f "$f" --namespace mocklet > "rendered-manifests/${chart}-${name}.yaml"
+        done
       done
       # Each line is a set of --set flags (on top of the default CI values) that must fail to render.
       expect_fail() {
@@ -180,6 +187,22 @@ helm_lint:
       expect_fail "ingress without trustedProxies" --set trustedProxies=
       expect_fail "TLS without secretName" --set ingress.tls.secretName=
       expect_fail "metrics port equal to the HTTP port" --set metrics.enabled=true --set metrics.port=8080
+      runner_fail() {
+        reason=$1; shift
+        if helm template runner charts/mocklet-runner "$@" >/dev/null 2>&1; then
+          echo "Expected runner rendering to fail: $reason" >&2
+          exit 1
+        fi
+      }
+      runner_fail "no runner token"
+      runner_fail "not a runner token" --set runner.token=mks_x
+      runner_fail "http cloud URL" --set runner.token=mrt_x --set runner.cloudUrl=http://mocklet.example.com
+      runner_fail "persistent RWO cache with 2 replicas" --set runner.token=mrt_x --set cache.persistence.enabled=true --set replicaCount=2
+      runner_fail "ingress without a host" --set runner.token=mrt_x --set ingress.enabled=true
+      runner_fail "path ingress without path routing" --set runner.token=mrt_x --set ingress.enabled=true \
+        --set ingress.host=mocks.example.com --set runner.pathRouting=false
+      runner_fail "TLS without secretName" --set runner.token=mrt_x --set ingress.enabled=true \
+        --set ingress.host=mocks.example.com --set ingress.tls.enabled=true
       helm template mocklet charts/mocklet -f charts/mocklet/ci/default-values.yaml --set audit.retention=0 \
         | grep -A1 'name: MOCKLET_AUDIT_RETENTION' | grep -q 'value: "0"' \
         || { echo "audit.retention=0 must render MOCKLET_AUDIT_RETENTION=\"0\"" >&2; exit 1; }
@@ -218,6 +241,7 @@ helm_package:
       version="${CI_COMMIT_TAG#v}"
       mkdir -p dist
       helm package charts/mocklet --version "$version" --app-version "$version" --destination dist
+      helm package charts/mocklet-runner --version "$version" --app-version "$version" --destination dist
       # Optional OCI push (enable after configuring registry credentials):
       # printf '%s\n' "$CI_REGISTRY_PASSWORD" | helm registry login "$CI_REGISTRY" -u "$CI_REGISTRY_USER" --password-stdin
       # helm push "dist/mocklet-${version}.tgz" "oci://${CI_REGISTRY}/keystr0ke/mocklet-self-hosted/charts"
