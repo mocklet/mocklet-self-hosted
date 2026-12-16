@@ -69,6 +69,7 @@ vars="nomad/mocklet.vars.hcl.example"
 echo "--- validate"
 nomad job validate -var-file="$vars" nomad/mocklet.nomad.hcl
 nomad job validate -var-file="$vars" -var http_port=8080 -var traefik=false nomad/mocklet.nomad.hcl
+nomad job validate -var-file="$vars" -var metrics=true nomad/mocklet.nomad.hcl
 nomad job validate -var-file="$vars" -var count=2 -var redis_addr=redis:6379 -var har_storage=s3 nomad/mocklet.nomad.hcl
 nomad job validate nomad/mysql.nomad.hcl
 nomad job validate -var acme_email=ops@example.com nomad/traefik.nomad.hcl
@@ -138,7 +139,7 @@ sed -e 's/driver = "docker"/driver = "raw_exec"/' \
     -e 's|image = var.image|command = "/bin/sh"|' \
     -e 's|args  = \["migrate"\]|args = ["-c", "env > $${NOMAD_ALLOC_DIR}/migrate.env"]|' \
     -e 's|args  = \["serve", "--role=all"\]|args = ["-c", "env > $${NOMAD_ALLOC_DIR}/server.env; sleep 600"]|' \
-    -e '/ports = \["http"\]/d' \
+    -e '/^ *ports = /d' \
     nomad/mocklet.nomad.hcl > "$work/mocklet-test.nomad.hcl"
 grep -q 'driver = "docker"' "$work/mocklet-test.nomad.hcl" && fail "test job still uses the docker driver"
 # raw_exec has no host volumes, so render with S3 storage.

@@ -207,6 +207,18 @@ service:
   port: 8080
   annotations: {}
 
+# Prometheus metrics of all roles on a separate port (MOCKLET_METRICS_ADDR). The
+# server answers only loopback and private-network callers; nothing is exposed
+# through the Ingress.
+metrics:
+  enabled: false
+  port: 9090
+  serviceMonitor:
+    # Requires the Prometheus Operator CRDs.
+    enabled: false
+    interval: 30s
+    labels: {}
+
 ingress:
   enabled: false
   className: ""
@@ -277,6 +289,12 @@ networkPolicy:
     # - namespaceSelector:
     #     matchLabels:
     #       kubernetes.io/metadata.name: ingress-nginx
+  # Peers allowed to reach the metrics port (when metrics.enabled). Leave empty to
+  # allow any peer.
+  metricsFrom: []
+    # - namespaceSelector:
+    #     matchLabels:
+    #       kubernetes.io/metadata.name: monitoring
   egress:
     # Set true to enforce egress rules (DNS, MySQL, optional Redis and extraRules).
     enabled: false

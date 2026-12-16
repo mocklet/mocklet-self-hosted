@@ -261,6 +261,9 @@ Validate chart configuration invariants.
 {{- if and .Values.ingress.enabled .Values.ingress.tls.enabled (not .Values.ingress.tls.secretName) -}}
   {{- fail "ingress.tls.secretName is required when ingress.tls.enabled is true: name the Secret holding the wildcard certificate" -}}
 {{- end -}}
+{{- if and .Values.metrics.enabled (eq (int .Values.metrics.port) 8080) -}}
+  {{- fail "metrics.port must differ from the HTTP port 8080" -}}
+{{- end -}}
 {{- if .Values.s3.enabled -}}
   {{- $_ := required "s3.endpoint is required when s3.enabled is true" .Values.s3.endpoint -}}
   {{- $_ := required "s3.bucket is required when s3.enabled is true" .Values.s3.bucket -}}

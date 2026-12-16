@@ -16,6 +16,12 @@ spec:
       port: {{ .Values.service.port }}
       targetPort: http
       protocol: TCP
+    {{- if .Values.metrics.enabled }}
+    - name: metrics
+      port: {{ int .Values.metrics.port }}
+      targetPort: metrics
+      protocol: TCP
+    {{- end }}
   selector:
     {{- include "mocklet.componentSelectorLabels" (dict "context" . "component" "all") | nindent 4 }}
 {{- end }}

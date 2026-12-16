@@ -102,6 +102,13 @@ and run `docker compose --profile caddy --profile redis up -d`. The profile star
 Redis and checks it with `redis-cli ping` before Mocklet starts. The setting tells
 Mocklet to use it. Include `--profile redis` on subsequent `up`, `ps` and `down` commands.
 
+## Metrics
+
+Set `MOCKLET_METRICS_ADDR=:9090` in `.env` and run `docker compose up -d` to serve
+Prometheus metrics on port 9090 inside the Compose network. The port is not published
+and the server answers only loopback and private-network addresses: attach Prometheus
+to the `mocklet_default` network and scrape `mocklet:9090`.
+
 ## Back up
 
 Pause Mocklet so the [MySQL dump](https://dev.mysql.com/doc/refman/8.4/en/mysqldump.html)
