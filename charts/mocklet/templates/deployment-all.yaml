@@ -63,6 +63,18 @@ spec:
             - name: MOCKLET_METRICS_ADDR
               value: {{ printf ":%d" (int .Values.metrics.port) | quote }}
             {{- end }}
+            {{- if .Values.audit.stdout }}
+            - name: MOCKLET_AUDIT_STDOUT
+              value: "true"
+            {{- end }}
+            {{- with .Values.audit.syslog }}
+            - name: MOCKLET_AUDIT_SYSLOG
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.audit.retention }}
+            - name: MOCKLET_AUDIT_RETENTION
+              value: {{ . | quote }}
+            {{- end }}
             - name: MOCKLET_AUTO_MIGRATE
               value: {{ ternary "false" "true" .Values.migrate.job.enabled | quote }}
             {{- include "mocklet.commonEnv" . | nindent 12 }}

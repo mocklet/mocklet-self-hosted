@@ -219,6 +219,15 @@ metrics:
     interval: 30s
     labels: {}
 
+# Audit log (always stored in MySQL). Optional streams for a SIEM; see docs/audit-log.md.
+audit:
+  # One JSON line per event on the container's stdout.
+  stdout: false
+  # Syslog destination: udp://host:514, tcp://host:514 or unix:///dev/log.
+  syslog: ""
+  # How long MySQL keeps events, as a Go duration; "0" disables purging. Empty = server default (8760h).
+  retention: ""
+
 ingress:
   enabled: false
   className: ""
