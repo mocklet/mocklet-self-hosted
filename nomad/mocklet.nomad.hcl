@@ -20,9 +20,8 @@ variable "datacenters" {
 }
 
 variable "image" {
-  type = string
-  # TODO(release): replace with the published image name.
-  default = "mocklet/mocklet-server:latest"
+  type    = string
+  default = "mocklet/mocklet:latest"
 }
 
 variable "domain" {

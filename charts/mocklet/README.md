@@ -7,10 +7,10 @@ web UI, auth API, management API and mock runtime from a single Deployment on po
 `8080`. Templates are structured so split-role deployments can be added in a future
 chart version.
 
-<!-- TODO(release): image name and chart OCI registry -->
-The first release will announce the published container image repository on Docker Hub
-and GHCR and the OCI Helm registry path. Until then, `image.repository`
-(`mocklet/mocklet-server`) and `appVersion` (`latest`) are placeholders.
+<!-- TODO(release): chart OCI registry -->
+The server image is `mocklet/mocklet` on Docker Hub (mirror: `ghcr.io/mocklet/mocklet`),
+published from the first release on. The first release will also announce the OCI Helm
+registry path. Until then, `appVersion` (`latest`) is a placeholder.
 
 ## Prerequisites
 
@@ -148,7 +148,7 @@ domain: mocklet.example.com
 trustedProxies: "10.244.0.0/16"
 
 image:
-  repository: mocklet/mocklet-server
+  repository: mocklet/mocklet
   tag: "vX.Y.Z" # Use the release tag once published
 
 mysql:
@@ -354,7 +354,7 @@ dump and HAR backup, and deploy the previous release tag.
 |---|---|---|---|
 | `mode` | string | `"all"` | Deployment mode (`all` only in v1). |
 | `replicaCount` | int | `1` | Number of replicas (`>1` requires `redis.enabled` and S3 or RWX PVC). |
-| `image.repository` | string | `"mocklet/mocklet-server"` | Container image repository (placeholder until first release). |
+| `image.repository` | string | `"mocklet/mocklet"` | Container image repository (mirror: `ghcr.io/mocklet/mocklet`). |
 | `image.tag` | string | `""` | Container image tag (defaults to `Chart.appVersion`). |
 | `image.pullPolicy` | string | `"IfNotPresent"` | Image pull policy. |
 | `image.pullSecrets` | list | `[]` | Image pull secrets (string or `{name: ...}`). |
