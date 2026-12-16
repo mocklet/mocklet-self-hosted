@@ -1,5 +1,7 @@
 stages:
   - check
+  - validate
+  - package
 
 # Fails a release tag while the server license is still a draft.
 license_ready_for_release:
@@ -113,3 +115,71 @@ compose_smoke:
     - cd compose
     - docker compose logs --no-color 2>&1 | awk 'tolower($0) !~ /setup token/' || true
     - docker compose down -v
+
+helm_lint:
+  stage: check
+  image:
+    name: alpine/helm:3.16.4
+    entrypoint: [""]
+  script:
+    - |
+      set -eu
+      mkdir -p rendered-manifests
+      for f in charts/mocklet/ci/*.yaml; do
+        name=$(basename "$f" .yaml)
+        echo "=== helm lint: $f ==="
+        helm lint --strict charts/mocklet -f "$f"
+        echo "=== helm template: $f ==="
+        helm template mocklet charts/mocklet -f "$f" --namespace mocklet > "rendered-manifests/${name}.yaml"
+      done
+      # Verify scaling guards fail without Redis or shared HAR storage.
+      if helm template mocklet charts/mocklet -f charts/mocklet/ci/default-values.yaml --set replicaCount=2 >/dev/null 2>&1; then
+        echo "Expected replicaCount=2 without Redis and shared HAR storage to fail" >&2
+        exit 1
+      fi
+      if helm template mocklet charts/mocklet -f charts/mocklet/ci/default-values.yaml --set replicaCount=2 --set redis.enabled=true --set redis.addr=redis:6379 >/dev/null 2>&1; then
+        echo "Expected replicaCount=2 with RWO PVC and no S3 to fail" >&2
+        exit 1
+      fi
+  artifacts:
+    paths:
+      - rendered-manifests/
+    expire_in: 1 day
+
+helm_kubeconform:
+  stage: validate
+  image:
+    name: ghcr.io/yannh/kubeconform:latest-alpine
+    entrypoint: [""]
+  needs:
+    - job: helm_lint
+      artifacts: true
+  script:
+    - |
+      set -eu
+      KUBECONFORM=$(command -v kubeconform || echo /kubeconform)
+      for f in rendered-manifests/*.yaml; do
+        echo "=== kubeconform: $f ==="
+        "$KUBECONFORM" -strict -ignore-missing-schemas -kubernetes-version 1.30.0 -summary "$f"
+      done
+
+helm_package:
+  stage: package
+  image:
+    name: alpine/helm:3.16.4
+    entrypoint: [""]
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/'
+  script:
+    - |
+      set -eu
+      version="${CI_COMMIT_TAG#v}"
+      mkdir -p dist
+      helm package charts/mocklet --version "$version" --app-version "$version" --destination dist
+      # Optional OCI push (enable after configuring registry credentials):
+      # printf '%s\n' "$CI_REGISTRY_PASSWORD" | helm registry login "$CI_REGISTRY" -u "$CI_REGISTRY_USER" --password-stdin
+      # helm push "dist/mocklet-${version}.tgz" "oci://${CI_REGISTRY}/keystr0ke/mocklet-self-hosted/charts"
+  artifacts:
+    paths:
+      - dist/*.tgz
+    expire_in: 30 days
