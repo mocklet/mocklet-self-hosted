@@ -1,0 +1,130 @@
+name: mocklet
+
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  mysql:
+    <<: *service
+    image: mysql:8.4
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci"]
+    environment:
+      MYSQL_DATABASE: mocklet
+      MYSQL_USER: mocklet
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    networks: [backend]
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h 127.0.0.1 -u "$$MYSQL_USER"
+          "$$MYSQL_DATABASE" -e 'SELECT 1'
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  mocklet:
+    <<: *service
+    image: ${MOCKLET_IMAGE:-mocklet/mocklet-server}:${MOCKLET_VERSION:-latest}
+    command: ["serve", "--role=all"]
+    depends_on:
+      mysql:
+        condition: service_healthy
+    # Keep the MySQL root password and DNS token out of the server environment.
+    environment:
+      MODE: Prod
+      MOCKLET_DISTRIBUTION: compose
+      MOCKLET_DOMAIN: ${MOCKLET_DOMAIN}
+      MOCKLET_MOCK_DOMAIN: ${MOCKLET_MOCK_DOMAIN:-${MOCKLET_DOMAIN}}
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-https://${MOCKLET_DOMAIN}}
+      MOCKLET_TRUSTED_PROXIES: ${MOCKLET_TRUSTED_PROXIES-${MOCKLET_SUBNET}}
+      MOCKLET_HTTP_ADDR: ":8080"
+      MOCKLET_DATA_DIR: /data
+      MYSQL_DSN: mocklet:${MYSQL_PASSWORD}@tcp(mysql:3306)/mocklet?parseTime=true
+      MOCKLET_REDIS: ${MOCKLET_REDIS:-off}
+      REDIS_ADDR: ${REDIS_ADDR:-redis:6379}
+      JWT_SECRET: ${JWT_SECRET}
+      MOCKLET_SECRET_KEY: ${MOCKLET_SECRET_KEY}
+      MOCKLET_SETUP: ${MOCKLET_SETUP:-}
+      MOCKLET_SETUP_TOKEN: ${MOCKLET_SETUP_TOKEN:-}
+      MOCKLET_ADMIN_EMAIL: ${MOCKLET_ADMIN_EMAIL:-}
+      MOCKLET_ADMIN_PASSWORD: ${MOCKLET_ADMIN_PASSWORD:-}
+      EMAIL_PROVIDER: ${EMAIL_PROVIDER:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      EMAIL_API_KEY: ${EMAIL_API_KEY:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_TLS: ${SMTP_TLS:-}
+      SIGNUP_ENABLED: ${SIGNUP_ENABLED:-}
+      ALLOWED_EMAIL_DOMAINS: ${ALLOWED_EMAIL_DOMAINS:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URL: ${GOOGLE_REDIRECT_URL:-}
+      MOCKLET_TELEMETRY: ${MOCKLET_TELEMETRY:-}
+      MOCKLET_UPDATE_CHECK: ${MOCKLET_UPDATE_CHECK:-}
+      DO_NOT_TRACK: ${DO_NOT_TRACK:-}
+    networks: [default, backend]
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - mocklet_data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+
+  redis:
+    <<: *service
+    profiles: [redis]
+    image: redis:7.4-alpine
+    networks: [backend]
+
+  caddy:
+    <<: *service
+    profiles: [caddy]
+    build:
+      context: ./caddy
+      args:
+        CADDY_DNS_MODULE: ${CADDY_DNS_MODULE:-github.com/caddy-dns/cloudflare}
+    environment:
+      MOCKLET_DOMAIN: ${MOCKLET_DOMAIN}
+      MOCKLET_MOCK_DOMAIN: ${MOCKLET_MOCK_DOMAIN:-${MOCKLET_DOMAIN}}
+      CADDY_DNS_PROVIDER: ${CADDY_DNS_PROVIDER:-cloudflare}
+      CADDY_DNS_TOKEN: ${CADDY_DNS_TOKEN:-}
+    depends_on:
+      mocklet:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${MOCKLET_SUBNET}
+  backend:
+    internal: true
+
+volumes:
+  mysql_data:
+  mocklet_data:
+  caddy_data:
+  caddy_config:

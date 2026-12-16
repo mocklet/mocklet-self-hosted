@@ -1,0 +1,6 @@
+{$MOCKLET_DOMAIN}, *.{$MOCKLET_MOCK_DOMAIN} {
+	tls {
+		dns {$CADDY_DNS_PROVIDER} {env.CADDY_DNS_TOKEN}
+	}
+	reverse_proxy mocklet:8080
+}

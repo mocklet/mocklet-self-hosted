@@ -1,0 +1,37 @@
+#!/bin/sh
+set -eu
+
+cd "$(dirname "$0")/.."
+umask 077
+if [ ! -f .env ]; then
+    cp .env.example .env
+fi
+chmod 600 .env
+
+# Treat .env as data. Replace it only after OpenSSL has generated every key.
+tmp=$(mktemp .env.XXXXXX)
+trap 'rm -f "$tmp"' EXIT
+trap 'exit 1' HUP INT TERM
+
+while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in
+        JWT_SECRET=|MYSQL_PASSWORD=|MYSQL_ROOT_PASSWORD=)
+            secret=$(openssl rand -hex 32)
+            line=$line$secret
+            ;;
+        MOCKLET_SECRET_KEY=)
+            secret=$(openssl rand -base64 32)
+            line=$line$secret
+            ;;
+    esac
+    printf '%s\n' "$line"
+done < .env > "$tmp"
+mv "$tmp" .env
+
+cat <<'STEPS'
+In compose/, edit .env and set MOCKLET_DOMAIN, MOCKLET_IMAGE and MOCKLET_VERSION.
+For bundled HTTPS, set CADDY_DNS_TOKEN and run docker compose --profile caddy up -d
+For a reverse proxy on this host, set MOCKLET_TRUSTED_PROXIES and run docker compose up -d
+Find the first admin token with docker compose logs mocklet | grep -i "setup token"
+Open https://<your-domain>/setup and keep the token private.
+STEPS
