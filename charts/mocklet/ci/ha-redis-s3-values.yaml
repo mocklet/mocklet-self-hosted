@@ -59,3 +59,7 @@ networkPolicy:
       - ports:
           - protocol: TCP
             port: 443
+audit:
+  stdout: true
+  syslog: udp://syslog.example.internal:514
+  retention: 2160h

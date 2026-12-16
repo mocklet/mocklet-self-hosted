@@ -71,6 +71,7 @@ scrape_configs:
 | `harmockery_db_inventory_last_success_timestamp_seconds` | Unix timestamp of the last successful DB inventory collection. |
 | `harmockery_leader_is_leader{lock}` | `1` while this replica holds worker leadership (`mocklet:management-workers`, `mocklet:auth-workers`), `0` otherwise. |
 | `harmockery_leader_transitions_total{lock,event}` | Counter of leadership events (`acquired`, `lost`, `released`). |
+| `harmockery_audit_write_failures_total` | Audit events that could not be stored in MySQL. Any increase means gaps in the audit table. |
 | `harmockery_db_query_duration_seconds{op,table}` | MySQL round-trip time across management, runtime and auth (`op`: `read`, `write`, `prepare`, `begin`, `commit`, `rollback`; `table`: first table named in the statement). |
 
 A `read` lasts until its rows are closed (including result transfer), and parameterized
@@ -90,10 +91,12 @@ Start with these four alerts and adjust thresholds after observing normal traffi
 - **Leader flapping**: `sum by (lock) (increase(harmockery_leader_transitions_total{event="lost"}[15m])) > 2`. Indicates unstable MySQL connections or an unsupported multi-primary/Galera MySQL topology where `GET_LOCK` is not shared.
 - **Cleanup worker stale**: `time() - max(harmockery_mock_relations_cleanup_last_success_timestamp_seconds) > 7200` (more than twice the default `1h` `MOCK_RELATIONS_CLEANUP_INTERVAL`). Use `max(...)` across replicas because only the elected leader runs cleanup.
 - **Elevated DB query latency**: mean write or read latency from `harmockery_db_query_duration_seconds` sustained above your baseline (for example > `0.25s` over 5–10 minutes), which points to MySQL saturation, lock contention or disk I/O bottlenecks.
+- **Audit write failures**: `increase(harmockery_audit_write_failures_total[15m]) > 0`.
 
 ## Logs
 
-Mocklet writes structured JSON logs to standard output. Collect them with your platform's
+Mocklet writes structured JSON logs to standard error; standard output carries only audit
+events when `MOCKLET_AUDIT_STDOUT=true` (see [Audit log](audit-log.md)). Collect them with your platform's
 log driver (Docker `json-file` with rotation is configured in `compose/docker-compose.yml`).
 
 - **Setup token**: while first-run setup is pending and `MOCKLET_SETUP_TOKEN` is unset,
