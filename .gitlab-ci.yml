@@ -54,7 +54,19 @@ shellcheck:
   stage: check
   image: koalaman/shellcheck-alpine:v0.11.0
   script:
-    - shellcheck compose/scripts/*.sh
+    - shellcheck compose/scripts/*.sh nomad/scripts/*.sh nomad/ci/*.sh
+
+# Formats, validates and renders the Nomad jobs in a throwaway `nomad agent -dev`
+# (raw_exec stand-ins, no Docker). A smoke test with the server image will follow
+# once the image is published.
+nomad_jobs:
+  stage: check
+  image:
+    name: hashicorp/nomad:2.1.1
+    entrypoint: [""]
+  script:
+    - command -v openssl >/dev/null || apk add --no-cache openssl
+    - ./nomad/ci/test.sh
 
 # Docker-in-Docker requires a privileged runner. Set MOCKLET_IMAGE to a repository
 # without a tag (registry ports are fine) and MOCKLET_VERSION to the tag (default latest).

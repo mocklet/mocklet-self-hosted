@@ -1,0 +1,41 @@
+# Copy to mocklet.vars.hcl and run:
+#   nomad job run -var-file=mocklet.vars.hcl nomad/mocklet.nomad.hcl
+# Secrets do not belong here: they live in the Nomad Variable nomad/jobs/mocklet
+# (see nomad/scripts/init-variables.sh).
+
+# TODO(release): replace with the published image name and pin a version.
+image = "mocklet/mocklet-server:latest"
+
+domain = "mocklet.example.com"
+# mock_domain = "mocks.example.com"   # defaults to domain
+# public_url  = "https://mocklet.example.com"
+
+# Addresses the reverse proxy connects from, as seen by Mocklet (see docs/nomad.md).
+trusted_proxies = "172.17.0.1/32,10.0.0.0/24"
+
+# MySQL: leave empty to use the Nomad service "mocklet-mysql" (nomad/mysql.nomad.hcl).
+mysql_address = ""
+# mysql_params = "parseTime=true&tls=true"
+
+# Scaling: count > 1 needs Redis and S3 (S3_* items in the Nomad Variable).
+count       = 1
+redis_addr  = ""
+har_storage = "local"
+
+# Ingress: Traefik tags on the service. Set traefik = false and http_port for another proxy.
+traefik              = true
+traefik_certresolver = "letsencrypt"
+# http_port = 8080
+
+# Non-secret settings. See docs/configuration.md.
+env = {
+  # EMAIL_PROVIDER = "smtp"
+  # EMAIL_FROM     = "Mocklet <mocklet@example.com>"
+  # SMTP_HOST      = "smtp.example.com"
+  # SMTP_PORT      = "587"
+  # SMTP_USERNAME  = "mocklet"
+  # SIGNUP_ENABLED = "false"
+}
+
+cpu    = 500
+memory = 512
