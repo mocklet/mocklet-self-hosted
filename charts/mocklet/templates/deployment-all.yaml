@@ -63,17 +63,20 @@ spec:
             - name: MOCKLET_METRICS_ADDR
               value: {{ printf ":%d" (int .Values.metrics.port) | quote }}
             {{- end }}
-            {{- if .Values.audit.stdout }}
+            {{- $audit := .Values.audit | default dict }}
+            {{- if eq (toString ($audit.stdout | default false)) "true" }}
             - name: MOCKLET_AUDIT_STDOUT
               value: "true"
             {{- end }}
-            {{- with .Values.audit.syslog }}
+            {{- with $audit.syslog }}
             - name: MOCKLET_AUDIT_SYSLOG
               value: {{ . | quote }}
             {{- end }}
-            {{- with .Values.audit.retention }}
+            {{- $retention := "" }}
+            {{- if hasKey $audit "retention" }}{{- $retention = toString $audit.retention }}{{- end }}
+            {{- if and (ne $retention "") (ne $retention "<nil>") }}
             - name: MOCKLET_AUDIT_RETENTION
-              value: {{ . | quote }}
+              value: {{ $retention | quote }}
             {{- end }}
             - name: MOCKLET_AUTO_MIGRATE
               value: {{ ternary "false" "true" .Values.migrate.job.enabled | quote }}

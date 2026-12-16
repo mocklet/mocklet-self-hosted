@@ -11,11 +11,12 @@ Mocklet records security-relevant actions in MySQL and can stream them to your S
 - Changes in **Administration**: setting keys only, never values, plus telemetry actions.
 - Workspaces: create, rename, delete and leave; member role changes and removals;
   invitations.
-- Service users and service tokens: create and revoke (never the token value).
+- Service users: create. Service tokens: create and revoke (never the token value).
 - Templates and mocks deleted by a user (expired mocks are not recorded).
 
 Each event has the time, action, outcome, actor (user, service token, system or CLI),
-target, workspace, client IP, user agent and request ID. Events can include email
+target and workspace, plus the client IP, user agent and request ID where available
+(not for system and CLI events). Events can include email
 addresses, IP addresses and names. Passwords, tokens and HAR data are never recorded.
 Events stay after the actor or target is deleted.
 
@@ -30,7 +31,9 @@ curl -H "Authorization: Bearer $TOKEN" \
 
 Filter by `action` (a trailing dot selects a prefix, for example `workspace.`),
 `actor_user_id`, `outcome`, `since` (inclusive) and `until` (exclusive). Results are
-newest first; repeat the request with `cursor` set to `next_cursor` until it is absent.
+newest first, 100 per page by default (`limit` up to 500); repeat the request with the
+same filters and `cursor` set to `next_cursor` until it is absent. Times are RFC 3339.
+Reading the log is not itself recorded.
 
 ## Send events to a SIEM
 
@@ -45,20 +48,26 @@ How to set them:
 - **Docker Compose**: in `.env` (see `compose/.env.example`), then `docker compose up -d`.
 - **Kubernetes (Helm)**: `audit.stdout`, `audit.syslog` and `audit.retention` in your
   values.
-- **Nomad**: in the `env` map of `mocklet.vars.hcl`, for example
-  `env = { MOCKLET_AUDIT_STDOUT = "true" }`.
+- **Nomad**: add the variables to the existing `env` map in `mocklet.vars.hcl`, for
+  example `MOCKLET_AUDIT_STDOUT = "true"`.
 
 Streaming is best effort: a slow syslog collector can fill the bounded queue and drop
 events, and an event that MySQL could not store is still streamed with ID `0`. Watch the
-`harmockery_audit_write_failures_total` metric (see [Monitoring](monitoring.md)).
+`harmockery_audit_write_failures_total` metric (see [Monitoring](monitoring.md)). The
+management leader deletes expired events hourly, 1,000 rows at a time.
 
 `mocklet-server admin grant` and `revoke` run as a separate process: their events go to
-MySQL, to syslog when configured, and to the stdout of the command (for example your
-`docker exec` terminal), not to the server container's log.
+MySQL and, when those streams are enabled, to syslog and to the stdout of the command
+(for example your `docker exec` terminal), not to the server container's log.
 
 ## Client IP addresses
 
-Behind the bundled proxies (Caddy in Compose, the Helm Ingress with
-`trustedProxies`, Traefik on Nomad) the recorded IP is the real client. If you put
-another proxy in front, list it in `MOCKLET_TRUSTED_PROXIES` (see
-[Use an existing proxy](reverse-proxy.md)); otherwise the log shows the proxy's address.
+Behind the bundled proxies (Caddy in Compose, the Helm Ingress with `trustedProxies`,
+Traefik on Nomad with `trusted_proxies` matching Traefik's host address) the recorded IP
+is the real client.
+
+- If you **replace** the bundled proxy, see [Use an existing proxy](reverse-proxy.md).
+- If you **add** a proxy or load balancer in front of it (for example Cloudflare), make
+  the bundled proxy trust that hop: Caddy `trusted_proxies`, Traefik
+  `forwardedHeaders.trustedIPs`, or your ingress controller's real-IP settings.
+  Otherwise the log shows the outer proxy's address.

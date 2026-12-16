@@ -180,6 +180,9 @@ helm_lint:
       expect_fail "ingress without trustedProxies" --set trustedProxies=
       expect_fail "TLS without secretName" --set ingress.tls.secretName=
       expect_fail "metrics port equal to the HTTP port" --set metrics.enabled=true --set metrics.port=8080
+      helm template mocklet charts/mocklet -f charts/mocklet/ci/default-values.yaml --set audit.retention=0 \
+        | grep -A1 'name: MOCKLET_AUDIT_RETENTION' | grep -q 'value: "0"' \
+        || { echo "audit.retention=0 must render MOCKLET_AUDIT_RETENTION=\"0\"" >&2; exit 1; }
   artifacts:
     paths:
       - rendered-manifests/

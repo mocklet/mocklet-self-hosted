@@ -72,6 +72,11 @@ Use this checklist before exposing a self-hosted Mocklet installation to users.
   `MOCKLET_AUTO_MIGRATE=false` and run `mocklet-server migrate` separately (the Helm
   chart's `migrate.job` and the Nomad prestart task do this).
 
+## Audit
+
+- **Collect the audit log**: send audit events to your SIEM with `MOCKLET_AUDIT_SYSLOG`
+  or `MOCKLET_AUDIT_STDOUT`, and alert on failed sign-ins. See [Audit log](audit-log.md).
+
 ## Images, updates and vulnerability reporting
 
 - **Pin image tags**: set an explicit `vX.Y.Z` release tag (`MOCKLET_VERSION` in Compose,
