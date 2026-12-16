@@ -51,6 +51,7 @@ Keep the token and `.env` private.
 - [Sizing, scaling and timeouts](docs/sizing.md)
 - [Monitoring, metrics and logs](docs/monitoring.md)
 - [Security hardening](docs/security.md)
+- [Audit log](docs/audit-log.md)
 - [Troubleshooting](docs/troubleshooting.md)
 - [Check supported versions](docs/support-policy.md)
 

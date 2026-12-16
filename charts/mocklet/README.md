@@ -424,6 +424,9 @@ dump and HAR backup, and deploy the previous release tag.
 | `metrics.serviceMonitor.enabled` | bool | `false` | Create a Prometheus Operator `ServiceMonitor` (needs its CRDs). |
 | `metrics.serviceMonitor.interval` | string | `30s` | Scrape interval. |
 | `metrics.serviceMonitor.labels` | object | `{}` | Extra labels, for example the one your Prometheus selects on. |
+| `audit.stdout` | bool | `false` | Write one JSON line per audit event to the container's stdout (`MOCKLET_AUDIT_STDOUT`). |
+| `audit.syslog` | string | `""` | Syslog destination for audit events (`MOCKLET_AUDIT_SYSLOG`), for example `udp://syslog.example.internal:514`. |
+| `audit.retention` | string | `""` | How long MySQL keeps audit events (`MOCKLET_AUDIT_RETENTION`, Go duration; `"0"` disables purging). Empty uses the server default, `8760h`. |
 | `ingress.enabled` | bool | `false` | Create a `networking.k8s.io/v1` Ingress. |
 | `ingress.className` | string | `""` | IngressClass name. |
 | `ingress.annotations` | object | `{}` | Annotations on the Ingress. |
