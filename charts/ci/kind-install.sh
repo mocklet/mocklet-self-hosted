@@ -59,7 +59,7 @@ spec:
               valueFrom: {secretKeyRef: {name: mysql, key: password}}
           ports: [{containerPort: 3306}]
           readinessProbe:
-            exec: {command: ["sh", "-c", "mysql -umocklet -p\"\$MYSQL_PASSWORD\" -e 'SELECT 1' mocklet"]}
+            exec: {command: ["sh", "-c", "mysql -h127.0.0.1 -umocklet -p\"\$MYSQL_PASSWORD\" -e 'SELECT 1' mocklet"]}
             periodSeconds: 5
 ---
 apiVersion: v1
@@ -91,6 +91,7 @@ curl -fsS http://127.0.0.1:18080/api/v1/auth/setup/status | jq -e '.setup_requir
 kubectl -n "$ns" logs deploy/mocklet | grep -qi "setup token"
 kill "$pf" || true
 
-# Upgrading the release in place must keep working (Secret kept by lookup, migration hook reruns).
-helm upgrade mocklet charts/mocklet -n "$ns" --reuse-values --wait --timeout 15m
+# Upgrading in place must keep working: Secret kept by lookup, migration hook reruns,
+# and the changed pod annotation forces a rollout.
+helm upgrade mocklet charts/mocklet -n "$ns" --reuse-values --set-string podAnnotations.ci-upgrade=1 --wait --timeout 15m
 echo "kind install OK"

@@ -253,10 +253,8 @@ helm_kind_install:
     HELM_VERSION: v3.16.4
     DO_NOT_TRACK: "1"
   rules:
-    - if: $CI_COMMIT_TAG
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      changes: [charts/**/*, .gitlab-ci.yml]
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/'
+    - if: $CI_COMMIT_BRANCH
       changes: [charts/**/*, .gitlab-ci.yml]
     - if: $CI_COMMIT_BRANCH
       when: manual
@@ -275,6 +273,12 @@ helm_kind_install:
       tar -xzf helm.tgz linux-amd64/helm
       install -m 0755 kind kubectl linux-amd64/helm /usr/local/bin/
       cd "$CI_PROJECT_DIR"
+      # On a release tag, test the image of that release (the chart appVersion in
+      # the repository is only bumped by helm_package).
+      if [ -n "${CI_COMMIT_TAG:-}" ]; then
+        MOCKLET_IMAGE_TAG="${CI_COMMIT_TAG#v}"
+        export MOCKLET_IMAGE_TAG
+      fi
       charts/ci/kind-install.sh
 
 helm_package:
