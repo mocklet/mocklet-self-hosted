@@ -92,8 +92,9 @@ until curl -fsS http://127.0.0.1:18080/health >/dev/null 2>&1; do
 	[ "$attempts" -lt 30 ] || { cat /tmp/port-forward.log; exit 1; }
 	sleep 2
 done
-curl -fsS http://127.0.0.1:18080/api/v1/version | jq -e '.version | strings | length > 0'
-curl -fsS http://127.0.0.1:18080/api/v1/auth/setup/status | jq -e '.setup_required == true'
+# The API answers only on the Mocklet domain.
+curl -fsS -H "Host: mocklet.test" http://127.0.0.1:18080/api/v1/version | jq -e '.version | strings | length > 0'
+curl -fsS -H "Host: mocklet.test" http://127.0.0.1:18080/api/v1/auth/setup/status | jq -e '.setup_required == true'
 kubectl -n "$ns" logs deploy/mocklet | grep -qi "setup token"
 kill "$pf" || true
 
