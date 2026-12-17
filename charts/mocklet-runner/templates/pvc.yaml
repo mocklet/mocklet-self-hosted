@@ -1,0 +1,27 @@
+{{- if and (include "runner.persistentCache" .) (not .Values.cache.persistence.existingClaim) -}}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "runner.pvcName" . }}
+  labels:
+    {{- include "runner.labels" . | nindent 4 }}
+  {{- with .Values.cache.persistence.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  accessModes:
+    {{- range .Values.cache.persistence.accessModes }}
+    - {{ . | quote }}
+    {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.cache.persistence.size | quote }}
+  {{- if .Values.cache.persistence.storageClass }}
+  {{- if eq "-" .Values.cache.persistence.storageClass }}
+  storageClassName: ""
+  {{- else }}
+  storageClassName: {{ .Values.cache.persistence.storageClass | quote }}
+  {{- end }}
+  {{- end }}
+{{- end }}

@@ -1,0 +1,36 @@
+# Mocklet hybrid runner: serves the active mocks of one Mocklet Cloud
+# workspace inside your network. No database; nothing about your traffic is
+# sent to the cloud. See docs/hybrid-runner.md.
+name: mocklet-runner
+
+services:
+  runner:
+    image: ${MOCKLET_IMAGE:-mocklet/mocklet}:${MOCKLET_VERSION:-latest}
+    command: ["serve", "--role=runtime"]
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    environment:
+      MOCKLET_RUNTIME_SOURCE: cloud
+      MOCKLET_RUNNER_TOKEN: ${MOCKLET_RUNNER_TOKEN:?set MOCKLET_RUNNER_TOKEN in .env}
+      MOCKLET_CLOUD_URL: ${MOCKLET_CLOUD_URL:-https://api.mocklet.io}
+      MOCKLET_RUNNER_SYNC_INTERVAL: ${MOCKLET_RUNNER_SYNC_INTERVAL:-30s}
+      MOCKLET_RUNNER_PATH_ROUTING: ${MOCKLET_RUNNER_PATH_ROUTING:-on}
+      MOCKLET_RUNNER_CACHE_DIR: ${MOCKLET_RUNNER_CACHE_DIR:-/data/runner-cache}
+    ports:
+      - "${MOCKLET_RUNNER_BIND:-127.0.0.1}:${MOCKLET_RUNNER_PORT:-8081}:8081"
+    volumes:
+      - runner_data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  runner_data:
