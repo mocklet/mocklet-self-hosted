@@ -27,7 +27,7 @@ matters. If nothing may leave your network at all, install
   sync interval. A runner that cannot reach the cloud keeps serving its copy
   until the token expires, so give tokens an expiry where that matters.
 
-The runner is the regular `mocklet/mocklet` image with
+The runner is the regular `mocklet/mocklet` image (or its mirror `ghcr.io/mocklet/mocklet`) with
 `MOCKLET_RUNTIME_SOURCE=cloud`; it needs no database, Redis or license key and
 sends no telemetry.
 
