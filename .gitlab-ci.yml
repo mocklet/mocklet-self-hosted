@@ -247,6 +247,9 @@ helm_package:
       set -eu
       version="${CI_COMMIT_TAG#v}"
       mkdir -p dist
+      # Artifact Hub lists the image of the release being packaged.
+      sed -i "s#docker.io/mocklet/mocklet:[0-9][0-9.]*#docker.io/mocklet/mocklet:${version}#" \
+        charts/mocklet/Chart.yaml charts/mocklet-runner/Chart.yaml
       helm package charts/mocklet --version "$version" --app-version "$version" --destination dist
       helm package charts/mocklet-runner --version "$version" --app-version "$version" --destination dist
       printf '%s\n' "$CI_REGISTRY_PASSWORD" | helm registry login "$CI_REGISTRY" -u "$CI_REGISTRY_USER" --password-stdin
