@@ -87,7 +87,12 @@ Use this checklist before exposing a self-hosted Mocklet installation to users.
   cosign verify --key cosign.pub mocklet/mocklet:1.0.0
   ```
 
-  The GHCR mirror carries its own signature: `cosign verify --key cosign.pub ghcr.io/mocklet/mocklet:1.0.0`.
+  The GHCR mirror is signed with the same key:
+
+  ```sh
+  cosign verify --key cosign.pub ghcr.io/mocklet/mocklet:1.0.0
+  ```
+
   Pin the verified digest (`mocklet/mocklet@sha256:...`) if your platform supports it.
   Kubernetes admission controllers such as Kyverno or the Sigstore policy-controller
   can enforce the same key.

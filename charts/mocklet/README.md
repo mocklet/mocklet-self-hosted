@@ -7,8 +7,8 @@ web UI, auth API, management API and mock runtime from a single Deployment on po
 `8080`. Templates are structured so split-role deployments can be added in a future
 chart version.
 
-The server image is `mocklet/mocklet` on Docker Hub (mirror: `ghcr.io/mocklet/mocklet`). The chart is published as an OCI
-artifact with each release; its version and `appVersion` match the server release:
+The server image is `mocklet/mocklet` on Docker Hub (mirror: `ghcr.io/mocklet/mocklet`).
+The chart is published as an OCI artifact with each release; its version and `appVersion` match the server release:
 
 ```sh
 helm install mocklet oci://registry.gitlab.com/keystr0ke/mocklet-self-hosted/charts/mocklet \
