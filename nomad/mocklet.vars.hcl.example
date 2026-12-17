@@ -4,7 +4,7 @@
 # (see nomad/scripts/init-variables.sh).
 
 # Pin the release tag (without the v) that matches these job files.
-image = "mocklet/mocklet:1.0.0"
+image = "mocklet/mocklet:1.0.1"
 
 domain = "mocklet.example.com"
 # mock_domain = "mocks.example.com"   # defaults to domain
