@@ -88,7 +88,7 @@ runner with the token in a Secret:
 
 ```sh
 kubectl -n mocks create secret generic mocklet-runner-token --from-literal=token=mrt_...
-helm install mocklet-runner charts/mocklet-runner -n mocks \
+helm install mocklet-runner oci://registry.gitlab.com/keystr0ke/mocklet-self-hosted/charts/mocklet-runner --version 1.0.0 -n mocks \
   --set runner.existingSecret=mocklet-runner-token
 ```
 

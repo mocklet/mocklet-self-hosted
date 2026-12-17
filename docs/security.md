@@ -79,7 +79,7 @@ Use this checklist before exposing a self-hosted Mocklet installation to users.
 
 ## Images, updates and vulnerability reporting
 
-- **Pin image tags**: set an explicit `vX.Y.Z` release tag (`MOCKLET_VERSION` in Compose,
+- **Pin image tags**: set an explicit release tag such as `1.0.0` (`MOCKLET_VERSION` in Compose,
   `image.tag` in Helm, `image` in Nomad) instead of `latest`, and keep your deployment
   files on the matching release.
 - **Back up before upgrading**: migrations are backward compatible within a release line

@@ -18,9 +18,11 @@ For a full self-hosted Mocklet, use the [`mocklet` chart](../mocklet/README.md).
 ```sh
 kubectl create namespace mocks
 kubectl -n mocks create secret generic mocklet-runner-token --from-literal=token=mrt_...
-helm install mocklet-runner charts/mocklet-runner -n mocks \
+helm install mocklet-runner oci://registry.gitlab.com/keystr0ke/mocklet-self-hosted/charts/mocklet-runner --version 1.0.0 -n mocks \
   --set runner.existingSecret=mocklet-runner-token
 ```
+
+From a checkout of this repository, use `charts/mocklet-runner` instead of the OCI path.
 
 `runner.token` also works, but then the token is stored in the Helm release. Pods
 read the token at startup: after changing an existing Secret, run

@@ -249,9 +249,10 @@ helm_package:
       mkdir -p dist
       helm package charts/mocklet --version "$version" --app-version "$version" --destination dist
       helm package charts/mocklet-runner --version "$version" --app-version "$version" --destination dist
-      # Optional OCI push (enable after configuring registry credentials):
-      # printf '%s\n' "$CI_REGISTRY_PASSWORD" | helm registry login "$CI_REGISTRY" -u "$CI_REGISTRY_USER" --password-stdin
-      # helm push "dist/mocklet-${version}.tgz" "oci://${CI_REGISTRY}/keystr0ke/mocklet-self-hosted/charts"
+      printf '%s\n' "$CI_REGISTRY_PASSWORD" | helm registry login "$CI_REGISTRY" -u "$CI_REGISTRY_USER" --password-stdin
+      for chart in mocklet mocklet-runner; do
+        helm push "dist/${chart}-${version}.tgz" "oci://${CI_REGISTRY_IMAGE}/charts"
+      done
   artifacts:
     paths:
       - dist/*.tgz

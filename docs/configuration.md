@@ -15,12 +15,12 @@ Mocklet reads its runtime configuration from environment variables.
 
 ## Server and database
 
-The server image is `mocklet/mocklet` on Docker Hub, mirrored to `ghcr.io/mocklet/mocklet`.
+The server image is `mocklet/mocklet` on Docker Hub.
 
 | Variable | Compose value or default | Purpose |
 |---|---|---|
-| `MOCKLET_IMAGE` | `mocklet/mocklet` | Repository without tag (or `ghcr.io/mocklet/mocklet`). |
-| `MOCKLET_VERSION` | `latest` | Pin a published tag for repeatable upgrades. |
+| `MOCKLET_IMAGE` | `mocklet/mocklet` | Repository without tag, or your own mirror of it. |
+| `MOCKLET_VERSION` | `1.0.0` | Release tag, without the `v`. Pin it for repeatable upgrades. |
 | `MOCKLET_DOMAIN` | Required | Public web and API hostname, such as `mocklet.example.com`. |
 | `MOCKLET_MOCK_DOMAIN` | `MOCKLET_DOMAIN` | Suffix for mock hosts, without `*.`. |
 | `APP_PUBLIC_URL` | `https://<domain>` | Public web origin for links and Google sign-in. |

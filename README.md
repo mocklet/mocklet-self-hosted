@@ -9,18 +9,19 @@ files and installation guides in this repository.
 
 | Path | Contents | Status |
 |---|---|---|
-| [`compose/`](compose/) | Docker Compose setup for a single VM | available in the first release |
-| [`charts/mocklet/`](charts/mocklet/) | Helm chart for Kubernetes | available in the first release |
-| [`compose/runner/`](compose/runner/), [`charts/mocklet-runner/`](charts/mocklet-runner/) | Hybrid runner for Mocklet Cloud workspaces (Compose and Helm) | available in the first release |
-| [`nomad/`](nomad/) | Nomad job files (Mocklet, example MySQL and Traefik) | available in the first release |
-| [`docs/`](docs/) | Installation, upgrade and operations guides | available in the first release |
+| [`compose/`](compose/) | Docker Compose setup for a single VM | available |
+| [`charts/mocklet/`](charts/mocklet/) | Helm chart for Kubernetes | available |
+| [`compose/runner/`](compose/runner/), [`charts/mocklet-runner/`](charts/mocklet-runner/) | Hybrid runner for Mocklet Cloud workspaces (Compose and Helm) | available |
+| [`nomad/`](nomad/) | Nomad job files (Mocklet, example MySQL and Traefik) | available |
+| [`docs/`](docs/) | Installation, upgrade and operations guides | available |
 
-Releases are tagged `vX.Y.Z`, in step with the server image version.
+Releases are tagged `vX.Y.Z`, in step with the server release. The image tag drops the
+`v` (`mocklet/mocklet:1.0.0`); Helm charts are published to
+`oci://registry.gitlab.com/keystr0ke/mocklet-self-hosted/charts`.
 
 ## Quick start
 
-The server image is published as `mocklet/mocklet` on Docker Hub and mirrored to
-`ghcr.io/mocklet/mocklet`, starting with the first release.
+The server image is published as `mocklet/mocklet` on Docker Hub.
 
 Start in the repository root on a VM with Docker Engine 24+, Compose v2.20.2+ and OpenSSL.
 Point your domain and its wildcard at the VM and open TCP ports 80 and 443.
