@@ -45,9 +45,10 @@ The script creates a private `.env`,
 generates the signing key, encryption key and two database passwords, and preserves
 existing values on reruns. Keep an encrypted backup of this file.
 
-Edit `.env`. Set `MOCKLET_DOMAIN` to your hostname, `MOCKLET_IMAGE` to the published
-repository without a tag, `MOCKLET_VERSION` to the release tag and `CADDY_DNS_TOKEN`
-to your DNS token. Check that `MOCKLET_SUBNET` is free on the VM. If you change it,
+Edit `.env`. Set `MOCKLET_DOMAIN` to your hostname and `CADDY_DNS_TOKEN` to your DNS
+token. `MOCKLET_IMAGE` and `MOCKLET_VERSION` already point at the image of the release
+you cloned; change `MOCKLET_IMAGE` only to pull from your own mirror.
+Check that `MOCKLET_SUBNET` is free on the VM. If you change it,
 move both `MOCKLET_IP_RANGE` and `MOCKLET_CADDY_IP` into the new subnet. Keep Caddy's
 address outside the automatic range. For a provider other than Cloudflare, see
 [Caddy settings](configuration.md#caddy).

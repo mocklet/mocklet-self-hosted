@@ -35,7 +35,7 @@ done < .env > "$tmp"
 mv "$tmp" .env
 
 cat <<'STEPS'
-In compose/, edit .env and set MOCKLET_DOMAIN, MOCKLET_IMAGE and MOCKLET_VERSION.
+In compose/, edit .env and set MOCKLET_DOMAIN.
 For bundled HTTPS, set CADDY_DNS_TOKEN and run docker compose --profile caddy up -d
 For a reverse proxy on this host, set MOCKLET_TRUSTED_PROXIES and run docker compose up -d
 Find the first admin token with docker compose logs mocklet | grep -i "setup token"
