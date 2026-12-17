@@ -28,12 +28,11 @@ if you need those aliases outside the wildcard.
 
 ## Configure and start
 
-The server image is `mocklet/mocklet` on Docker Hub, mirrored to `ghcr.io/mocklet/mocklet`
-(published from the first release on). Use the deployment files and image tag from the
+The server image is `mocklet/mocklet` on Docker Hub. Use the deployment files and image tag from the
 same release.
 
 ```sh
-git clone https://gitlab.com/keystr0ke/mocklet-self-hosted.git
+git clone --branch v1.0.0 https://gitlab.com/keystr0ke/mocklet-self-hosted.git
 cd mocklet-self-hosted/compose
 ./scripts/init-env.sh
 ```

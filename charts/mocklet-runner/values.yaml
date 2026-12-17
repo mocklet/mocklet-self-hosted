@@ -8,7 +8,7 @@
 replicaCount: 1
 
 image:
-  # Server image on Docker Hub (mirror: ghcr.io/mocklet/mocklet).
+  # Server image on Docker Hub.
   repository: mocklet/mocklet
   # Overrides the image tag whose default is the chart appVersion.
   tag: ""

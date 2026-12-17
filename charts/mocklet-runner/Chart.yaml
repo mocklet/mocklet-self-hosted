@@ -2,9 +2,8 @@ apiVersion: v2
 name: mocklet-runner
 description: Mocklet hybrid runner - serves a Mocklet Cloud workspace's mocks inside your network
 type: application
-version: 0.1.0
-# TODO(release): set to the first published server release tag that has the hybrid runner.
-appVersion: "latest"
+version: 1.0.0
+appVersion: "1.0.0"
 kubeVersion: ">=1.26.0-0"
 home: https://mocklet.io
 sources:
