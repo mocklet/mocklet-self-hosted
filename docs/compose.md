@@ -28,7 +28,7 @@ if you need those aliases outside the wildcard.
 
 ## Configure and start
 
-The server image is `mocklet/mocklet` on Docker Hub. Use the deployment files and image tag from the
+The server image is `mocklet/mocklet` on Docker Hub (mirror: `ghcr.io/mocklet/mocklet`). Use the deployment files and image tag from the
 same release.
 
 ```sh

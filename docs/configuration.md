@@ -15,7 +15,7 @@ Mocklet reads its runtime configuration from environment variables.
 
 ## Server and database
 
-The server image is `mocklet/mocklet` on Docker Hub.
+The server image is `mocklet/mocklet` on Docker Hub (mirror: `ghcr.io/mocklet/mocklet`).
 
 | Variable | Compose value or default | Purpose |
 |---|---|---|
