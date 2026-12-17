@@ -48,7 +48,7 @@ expiry over "never" for runners that may lose access to the cloud.
 
 The token is shown **once**, together with a ready `docker run` command. Store it
 as a secret, like any other credential. Revoking it in the same place stops
-every runner that uses it.
+every runner that uses it at its next sync.
 
 ## Run with Docker
 
