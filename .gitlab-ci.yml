@@ -332,3 +332,36 @@ artifacthub_metadata:
           --config /dev/null:application/vnd.cncf.artifacthub.config.v1+yaml \
           artifacthub-repo.yml:application/vnd.cncf.artifacthub.repository-metadata.layer.v1.yaml)
       done
+
+# Blocks commits that contain secrets (gitleaks, pinned). MR pipelines scan the
+# MR commits, branch pushes scan the pushed commits, new branches and tags scan
+# the full history reachable from the commit. Known false positives live in
+# .gitleaks.toml / .gitleaksignore.
+secret_scan:
+  stage: .pre
+  image:
+    name: zricethezav/gitleaks:v8.28.0
+    entrypoint: [""]
+  variables:
+    GIT_DEPTH: "0"
+  needs: []
+  # Independent of any default before_script/cache the pipeline defines.
+  before_script: []
+  cache: []
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+    - if: $CI_COMMIT_TAG
+  script:
+    - git config --global --add safe.directory "$CI_PROJECT_DIR"
+    - |
+      ZERO=0000000000000000000000000000000000000000
+      if [ -n "$CI_MERGE_REQUEST_DIFF_BASE_SHA" ]; then
+        RANGE="$CI_MERGE_REQUEST_DIFF_BASE_SHA..$CI_COMMIT_SHA"
+      elif [ -n "$CI_COMMIT_BEFORE_SHA" ] && [ "$CI_COMMIT_BEFORE_SHA" != "$ZERO" ] && git cat-file -e "$CI_COMMIT_BEFORE_SHA" 2>/dev/null; then
+        RANGE="$CI_COMMIT_BEFORE_SHA..$CI_COMMIT_SHA"
+      else
+        RANGE="$CI_COMMIT_SHA"
+      fi
+      echo "Scanning $RANGE"
+      gitleaks git "$CI_PROJECT_DIR" --log-opts="$RANGE" --redact --no-banner --verbose --exit-code 1
