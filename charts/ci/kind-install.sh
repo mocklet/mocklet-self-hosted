@@ -32,7 +32,13 @@ dump() {
 	kubectl -n "$ns" logs -l app.kubernetes.io/name=mocklet --all-containers --tail=80 2>&1 |
 		grep -viE 'setup token' || true
 }
-trap 'status=$?; [ "$status" -eq 0 ] || dump; kind delete cluster --name "$name" || true; exit "$status"' EXIT
+on_exit() {
+	status=$?
+	[ "$status" -eq 0 ] || dump
+	kind delete cluster --name "$name" || true
+	exit "$status"
+}
+trap on_exit EXIT
 
 kubectl create namespace "$ns"
 kubectl -n "$ns" create secret generic mysql --from-literal=password="$mysql_password"
