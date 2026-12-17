@@ -306,3 +306,29 @@ helm_package:
     paths:
       - dist/*.tgz
     expire_in: 30 days
+
+# Artifact Hub reads repository metadata (Verified Publisher) from the tag
+# artifacthub.io of each chart's OCI repository.
+artifacthub_metadata:
+  stage: package
+  image:
+    name: ghcr.io/oras-project/oras:v1.2.3
+    entrypoint: [""]
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/'
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: [charts/artifacthub/*]
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+      allow_failure: true
+  script:
+    - |
+      set -eu
+      printf '%s\n' "$CI_REGISTRY_PASSWORD" | oras login "$CI_REGISTRY" -u "$CI_REGISTRY_USER" --password-stdin
+      for chart in mocklet mocklet-runner; do
+        dir="$(mktemp -d)"
+        cp "charts/artifacthub/${chart}.yml" "$dir/artifacthub-repo.yml"
+        (cd "$dir" && oras push "${CI_REGISTRY_IMAGE}/charts/${chart}:artifacthub.io" \
+          --config /dev/null:application/vnd.cncf.artifacthub.config.v1+yaml \
+          artifacthub-repo.yml:application/vnd.cncf.artifacthub.repository-metadata.layer.v1.yaml)
+      done
