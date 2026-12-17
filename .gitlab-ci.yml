@@ -63,7 +63,7 @@ shellcheck:
   stage: check
   image: koalaman/shellcheck-alpine:v0.11.0
   script:
-    - shellcheck compose/scripts/*.sh nomad/scripts/*.sh nomad/ci/*.sh
+    - shellcheck compose/scripts/*.sh nomad/scripts/*.sh nomad/ci/*.sh charts/ci/*.sh
 
 # Formats, validates and renders the Nomad jobs in a throwaway `nomad agent -dev`
 # (raw_exec stand-ins, no Docker). A smoke test with the server image will follow
@@ -234,6 +234,48 @@ helm_kubeconform:
         echo "=== kubeconform: $f ==="
         "$KUBECONFORM" -strict -ignore-missing-schemas -kubernetes-version 1.30.0 -summary "$f"
       done
+
+# Installs the mocklet chart into kind (Kubernetes in Docker) with the published
+# image of the chart appVersion, then upgrades it in place. Needs a privileged
+# Docker-in-Docker runner, like compose_smoke.
+helm_kind_install:
+  stage: validate
+  image: docker:28-cli
+  timeout: 30m
+  services:
+    - name: docker:28-dind
+      alias: docker
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+    KIND_VERSION: v0.27.0
+    KUBECTL_VERSION: v1.32.2
+    HELM_VERSION: v3.16.4
+    DO_NOT_TRACK: "1"
+  rules:
+    - if: $CI_COMMIT_TAG
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: [charts/**/*, .gitlab-ci.yml]
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: [charts/**/*, .gitlab-ci.yml]
+    - if: $CI_COMMIT_BRANCH
+      when: manual
+      allow_failure: true
+  script:
+    - |
+      set -eu
+      apk add --no-cache curl jq
+      cd /tmp
+      curl -fsSLo kind "https://github.com/kubernetes-sigs/kind/releases/download/${KIND_VERSION}/kind-linux-amd64"
+      curl -fsSL "https://github.com/kubernetes-sigs/kind/releases/download/${KIND_VERSION}/kind-linux-amd64.sha256sum" | awk '{print $1"  kind"}' | sha256sum -c -
+      curl -fsSLo kubectl "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl"
+      echo "$(curl -fsSL "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl.sha256")  kubectl" | sha256sum -c -
+      curl -fsSLo helm.tgz "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz"
+      echo "$(curl -fsSL "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz.sha256sum" | awk '{print $1}')  helm.tgz" | sha256sum -c -
+      tar -xzf helm.tgz linux-amd64/helm
+      install -m 0755 kind kubectl linux-amd64/helm /usr/local/bin/
+      cd "$CI_PROJECT_DIR"
+      charts/ci/kind-install.sh
 
 helm_package:
   stage: package
