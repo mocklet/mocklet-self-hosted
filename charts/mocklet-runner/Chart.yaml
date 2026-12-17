@@ -13,3 +13,23 @@ keywords:
   - mock
   - api
   - testing
+icon: https://mocklet.io/images/mocklet-logo.png
+maintainers:
+  - name: Mocklet
+    email: contact@mocklet.io
+    url: https://mocklet.io
+annotations:
+  # Artifact Hub (https://artifacthub.io). The chart is Apache-2.0; the server
+  # image it runs is free under the Mocklet Self-Hosted License.
+  artifacthub.io/license: Apache-2.0
+  artifacthub.io/category: integration-delivery
+  artifacthub.io/images: |
+    - name: mocklet
+      image: docker.io/mocklet/mocklet:1.0.0
+  artifacthub.io/links: |
+    - name: Documentation
+      url: https://mocklet.io/docs/self-host
+    - name: Source
+      url: https://gitlab.com/keystr0ke/mocklet-self-hosted
+    - name: Server license (EULA)
+      url: https://mocklet.io/self-hosted/license
