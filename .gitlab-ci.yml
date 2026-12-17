@@ -70,36 +70,34 @@ shellcheck:
 # once the image is published.
 nomad_jobs:
   stage: check
-  # The release binary links against glibc.
-  image: debian:12-slim
+  # The throwaway Nomad client needs cgroups, so the test runs in a privileged
+  # container started through Docker-in-Docker on the docker-build runner (job
+  # containers there are not privileged, only the dind service is).
+  tags: [docker-build]
+  image: docker:28-cli
+  services:
+    - name: docker:28-dind
+      alias: docker
   variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
     NOMAD_VERSION: "2.1.1"
     # From https://releases.hashicorp.com/nomad/2.1.1/nomad_2.1.1_SHA256SUMS
     NOMAD_SHA256: "073084f7690fdaea756ff1eff8b669b25c3a6c17778f19ae0c47606973ed3f39"
   script:
-    - apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates openssl unzip wget >/dev/null
-    - |
-      set -eu
-      zip="nomad_${NOMAD_VERSION}_linux_amd64.zip"
-      wget -q "https://releases.hashicorp.com/nomad/${NOMAD_VERSION}/${zip}"
-      echo "${NOMAD_SHA256}  ${zip}" | sha256sum -c -
-      unzip -q "$zip" nomad -d /usr/local/bin
-      rm "$zip"
-      nomad version
-      # cgroup v2 in a container: move this container's processes out of the root
-      # cgroup so the Nomad client can enable controllers (same as docker:dind does).
-      if [ -f /sys/fs/cgroup/cgroup.controllers ]; then
-        mkdir -p /sys/fs/cgroup/init
-        xargs -rn1 < /sys/fs/cgroup/cgroup.procs > /sys/fs/cgroup/init/cgroup.procs 2>/dev/null || true
-        sed -e 's/ / +/g' -e 's/^/+/' < /sys/fs/cgroup/cgroup.controllers > /sys/fs/cgroup/cgroup.subtree_control || true
-      fi
-    - ./nomad/ci/test.sh
+    # The release binary links against glibc, hence debian.
+    - >-
+      tar -cf - --exclude=.git . |
+      docker run --rm -i --privileged -e NOMAD_VERSION -e NOMAD_SHA256 debian:12-slim
+      sh -c 'mkdir /work && cd /work && tar -xf - && ./nomad/ci/container.sh'
 
 # Docker-in-Docker requires a privileged runner. Set MOCKLET_IMAGE to a repository
 # without a tag (registry ports are fine) and MOCKLET_VERSION to the tag (default 1.0.1).
 # For private images, set all three registry variables and mask the password in GitLab.
 compose_smoke:
   stage: check
+  # Needs a privileged runner: only the self-hosted mocklet-x86-build runner is.
+  tags: [docker-build]
   image: docker:28-cli
   services:
     - name: docker:28-dind
@@ -240,6 +238,8 @@ helm_kubeconform:
 # Docker-in-Docker runner, like compose_smoke.
 helm_kind_install:
   stage: validate
+  # Needs a privileged runner: only the self-hosted mocklet-x86-build runner is.
+  tags: [docker-build]
   image: docker:28-cli
   timeout: 30m
   services:
