@@ -16,7 +16,7 @@ files and installation guides in this repository.
 | [`docs/`](docs/) | Installation, upgrade and operations guides | available |
 
 Releases are tagged `vX.Y.Z`, in step with the server release. The image tag drops the
-`v` (`mocklet/mocklet:1.0.0`); Helm charts are published to
+`v` (`mocklet/mocklet:1.0.1`); Helm charts are published to
 `oci://registry.gitlab.com/keystr0ke/mocklet-self-hosted/charts`.
 
 ## Quick start
