@@ -11,7 +11,11 @@ The server image is `mocklet/mocklet` on Docker Hub. The chart is published as a
 artifact with each release; its version and `appVersion` match the server release:
 
 ```sh
-helm install mocklet oci://registry.gitlab.com/keystr0ke/mocklet-self-hosted/charts/mocklet --version 1.0.0 -f values.yaml
+helm install mocklet oci://registry.gitlab.com/keystr0ke/mocklet-self-hosted/charts/mocklet \
+  --version 1.0.0 \
+  --namespace mocklet --create-namespace \
+  --timeout 15m \
+  -f my-values.yaml
 ```
 
 The examples below install from a checkout of this repository (`./charts/mocklet`);
@@ -151,10 +155,6 @@ Ingress settings:
 ```yaml
 domain: mocklet.example.com
 trustedProxies: "10.244.0.0/16"
-
-image:
-  repository: mocklet/mocklet
-  tag: "1.0.0" # Defaults to the chart appVersion
 
 mysql:
   host: mocklet-mysql.mocklet.svc.cluster.local

@@ -96,7 +96,7 @@ nomad_jobs:
     - ./nomad/ci/test.sh
 
 # Docker-in-Docker requires a privileged runner. Set MOCKLET_IMAGE to a repository
-# without a tag (registry ports are fine) and MOCKLET_VERSION to the tag (default latest).
+# without a tag (registry ports are fine) and MOCKLET_VERSION to the tag (default 1.0.0).
 # For private images, set all three registry variables and mask the password in GitLab.
 compose_smoke:
   stage: check

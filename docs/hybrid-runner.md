@@ -58,7 +58,7 @@ docker run -d --name mocklet-runner --restart unless-stopped -p 8081:8081 \
   -e MOCKLET_RUNNER_TOKEN=mrt_... \
   -e MOCKLET_RUNNER_PATH_ROUTING=on \
   -v mocklet-runner:/data \
-  mocklet/mocklet serve --role=runtime
+  mocklet/mocklet:1.0.0 serve --role=runtime
 ```
 
 To keep the token out of `docker inspect` and your shell history, mount it as
