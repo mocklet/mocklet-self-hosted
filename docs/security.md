@@ -79,6 +79,17 @@ Use this checklist before exposing a self-hosted Mocklet installation to users.
 
 ## Images, updates and vulnerability reporting
 
+- **Verify image signatures**: release images are signed with
+  [cosign](https://docs.sigstore.dev/cosign/). Check a tag before you deploy it with the
+  public key [`cosign.pub`](../cosign.pub) from this repository:
+
+  ```sh
+  cosign verify --key cosign.pub mocklet/mocklet:1.0.0
+  ```
+
+  Pin the verified digest (`mocklet/mocklet@sha256:...`) if your platform supports it.
+  Kubernetes admission controllers such as Kyverno or the Sigstore policy-controller
+  can enforce the same key.
 - **Pin image tags**: set an explicit release tag such as `1.0.0` (`MOCKLET_VERSION` in Compose,
   `image.tag` in Helm, `image` in Nomad) instead of `latest`, and keep your deployment
   files on the matching release.

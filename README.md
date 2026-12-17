@@ -21,7 +21,8 @@ Releases are tagged `vX.Y.Z`, in step with the server release. The image tag dro
 
 ## Quick start
 
-The server image is published as `mocklet/mocklet` on Docker Hub.
+The server image is published as `mocklet/mocklet` on Docker Hub and signed with cosign
+([verify it](docs/security.md#images-updates-and-vulnerability-reporting) with [`cosign.pub`](cosign.pub)).
 
 Start in the repository root on a VM with Docker Engine 24+, Compose v2.20.2+ and OpenSSL.
 Point your domain and its wildcard at the VM and open TCP ports 80 and 443.
