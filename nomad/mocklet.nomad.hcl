@@ -21,7 +21,7 @@ variable "datacenters" {
 
 variable "image" {
   type    = string
-  default = "mocklet/mocklet:1.0.1"
+  default = "mocklet/mocklet:1.1.0"
 }
 
 variable "domain" {
