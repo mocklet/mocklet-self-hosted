@@ -85,7 +85,7 @@ By default the Software checks for new releases once a day; this request carries
 Software version and install method but no installation identifier. Telemetry, which
 includes a random installation identifier and installation statistics, is sent only if an
 administrator turns it on. What is sent and how to turn each of these off is described at
-https://mocklet.io/docs/self-host/telemetry. Apart from that, the Software
+https://docs.mocklet.io/self-hosting/telemetry. Apart from that, the Software
 does not send data you process with it to Licensor. You are responsible for meeting the
 data protection obligations that apply to the data you process with the Software.
 
