@@ -273,7 +273,8 @@ locals {
     MCP_RESOURCE_URL      = local.mcp_public_url
     OAUTH_CONSENT_URL     = "${trimsuffix(local.public_url, "/")}/oauth/consent"
   } : {}
-  oauth_secret_line = var.mcp_enabled ? "{{ with .mcp_internal_token }}MOCKLET_MCP_INTERNAL_TOKEN={{ . | toJSON }}{{ end }}" : ""
+  # Appended to the MYSQL_DSN line, so the template is unchanged without MCP.
+  oauth_secret_line = var.mcp_enabled ? "\n{{ with .mcp_internal_token }}MOCKLET_MCP_INTERNAL_TOKEN={{ . | toJSON }}{{ end }}" : ""
 
   mcp_router = "${var.service_name}-mcp"
   mcp_rule   = "Host(`${var.domain}`) && (Path(`/mcp`) || PathPrefix(`/mcp/`) || PathPrefix(`/uploads/`) || PathPrefix(`/downloads/`) || Path(`/.well-known/oauth-protected-resource`) || PathPrefix(`/.well-known/oauth-protected-resource/`))"
@@ -356,8 +357,7 @@ locals {
     {{- with nomadVar "${local.secrets_var}" }}
     JWT_SECRET={{ .jwt_secret | toJSON }}
     MOCKLET_SECRET_KEY={{ .secret_key | toJSON }}
-    MYSQL_DSN={{ printf "%s:%s@tcp(%s)/%s?%s" ${jsonencode(var.mysql_user)} .mysql_password $mysql ${jsonencode(var.mysql_database)} ${jsonencode(var.mysql_params)} | toJSON }}
-    ${local.oauth_secret_line}
+    MYSQL_DSN={{ printf "%s:%s@tcp(%s)/%s?%s" ${jsonencode(var.mysql_user)} .mysql_password $mysql ${jsonencode(var.mysql_database)} ${jsonencode(var.mysql_params)} | toJSON }}${local.oauth_secret_line}
     {{- range $k, $v := . }}{{ if regexMatch "^[A-Z_][A-Z0-9_]*$" $k }}
     {{ $k }}={{ $v | toJSON }}
     {{- end }}{{ end }}
@@ -585,10 +585,6 @@ job "mocklet" {
           path     = "/healthz"
           interval = "10s"
           timeout  = "3s"
-          # The server checks the Host header against its allowlist.
-          header {
-            Host = [var.domain]
-          }
         }
       }
 

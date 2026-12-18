@@ -119,14 +119,10 @@ spec:
           envFrom:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-          # The Host header satisfies the server's host allowlist (MCP_ALLOWED_HOSTS).
           readinessProbe:
             httpGet:
               path: /healthz
               port: http
-              httpHeaders:
-                - name: Host
-                  value: {{ $domain | quote }}
             periodSeconds: 10
             timeoutSeconds: 3
             failureThreshold: 3

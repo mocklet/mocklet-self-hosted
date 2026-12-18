@@ -194,7 +194,7 @@ Uploads are kept in the allocation directory. For more than one MCP allocation s
 `mcp_count`, `redis_addr` and `mcp_upload_storage = "s3"`; the MCP task reads every
 `S3_*`, `MCP_*` and `REDIS_*` item of the Nomad Variable, and `mcp_s3_bucket` names a
 separate upload bucket. Non-secret settings go to the `mcp_env` map, for example
-`MCP_MAX_HAR_BYTES`. Health checks call `/healthz` with the `Host` header of `<domain>`.
+`MCP_MAX_HAR_BYTES`. Health checks call `/healthz`.
 
 ## Metrics
 
