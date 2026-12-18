@@ -213,7 +213,7 @@ variable "oauth_issuer" {
 variable "mcp_api_url" {
   type        = string
   default     = ""
-  description = "Mocklet API URL for the MCP server. Defaults to https://<domain> (through the proxy: Mocklet routes the API by host name)."
+  description = "Mocklet API URL for the MCP server. Defaults to the first registered address of the Mocklet service; the MCP server sends Host: <domain>."
 }
 
 variable "mcp_upload_storage" {
@@ -289,7 +289,9 @@ locals {
 
   # Secrets of the MCP task: the shared token, the upload signing key and every
   # S3_*, MCP_* or REDIS_* item. MOCKLET_AUTH_INTERNAL_URL and OAUTH_JWKS_URL
-  # point at the first registered internal port (token exchange and JWKS).
+  # point at the first registered internal port (token exchange and JWKS), and
+  # MOCKLET_API_URL at the first registered Mocklet address unless mcp_api_url
+  # is set.
   internal_lookup = var.service_provider == "consul" ? "service" : "nomadService"
   mcp_template    = <<-EOT
     {{- with nomadVar "${local.secrets_var}" }}
@@ -308,6 +310,12 @@ locals {
     {{- with ${local.internal_lookup} ${jsonencode(local.internal_service)} }}{{ with index . 0 }}{{ $internal = printf "%s:%d" .Address .Port }}{{ end }}{{ end }}
     MOCKLET_AUTH_INTERNAL_URL=http://{{ $internal }}
     OAUTH_JWKS_URL=http://{{ $internal }}/.well-known/jwks.json
+    ${var.mcp_api_url != "" ? "MOCKLET_API_URL=${jsonencode(var.mcp_api_url)}" : local.mcp_api_lookup}
+  EOT
+  mcp_api_lookup  = <<-EOT
+    {{- $api := "${var.service_name}-service-not-found:8080" }}
+    {{- with ${local.internal_lookup} ${jsonencode(var.service_name)} }}{{ with index . 0 }}{{ $api = printf "%s:%d" .Address .Port }}{{ end }}{{ end }}
+    MOCKLET_API_URL=http://{{ $api }}
   EOT
 
   mock_host_regexp = "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.${replace(local.mock_domain, ".", "\\.")}$"
@@ -600,11 +608,11 @@ job "mocklet" {
         env = merge(var.mcp_env, {
           MCP_LISTEN          = ":8087"
           MCP_PUBLIC_URL      = local.mcp_public_url
-          MCP_ALLOWED_HOSTS   = var.domain
           MCP_TRUSTED_PROXIES = var.trusted_proxies
-          MOCKLET_API_URL     = var.mcp_api_url != "" ? var.mcp_api_url : "https://${var.domain}"
-          OAUTH_ISSUER        = local.oauth_issuer
-          MCP_UPLOAD_STORAGE  = var.mcp_upload_storage
+          # Mocklet answers the API only for its own host name.
+          MOCKLET_API_HOST   = var.domain
+          OAUTH_ISSUER       = local.oauth_issuer
+          MCP_UPLOAD_STORAGE = var.mcp_upload_storage
           # The allocation directory is writable by the image's non-root user.
           MCP_UPLOAD_DIR = "/alloc/data/mcp-uploads"
           REDIS_ADDR     = var.redis_addr
@@ -614,7 +622,10 @@ job "mocklet" {
           data        = local.mcp_template
           destination = "secrets/mcp.env"
           env         = true
+          # New Mocklet addresses restart the task; splay spreads the restarts
+          # of several MCP allocations.
           change_mode = "restart"
+          splay       = "30s"
         }
 
         # In-flight tool calls take up to 55 seconds.

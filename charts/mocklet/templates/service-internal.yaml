@@ -1,0 +1,21 @@
+{{- if include "mocklet.oauthEnabled" . -}}
+{{- /*
+Token exchange and JWKS for the MCP server. Always ClusterIP, whatever
+service.type is, and never routed by the Ingress.
+*/ -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "mocklet.internalServiceName" . }}
+  labels:
+    {{- include "mocklet.componentLabels" (dict "context" . "component" "all") | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - name: internal
+      port: {{ int .Values.oauth.internalPort }}
+      targetPort: internal
+      protocol: TCP
+  selector:
+    {{- include "mocklet.componentSelectorLabels" (dict "context" . "component" "all") | nindent 4 }}
+{{- end }}

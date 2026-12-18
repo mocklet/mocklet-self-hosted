@@ -79,6 +79,7 @@ Add `--profile mcp` to every later `up`, `ps`, `pull` and `down` command, next t
 other profiles. `MOCKLET_MCP=on` turns on the OAuth server in Mocklet and the MCP routes
 in the bundled Caddy; the `mcp` profile starts the MCP container. Set both: the profile
 alone leaves `/mcp` with Mocklet, and the setting alone makes the MCP paths return `502`.
+Use exactly `on`, or leave it empty: other values are not supported.
 
 Uploaded HAR files are kept in a memory-backed `tmpfs` in the MCP container
 (`MCP_UPLOAD_TMPFS_SIZE`, default `512m`) until a tool uses them or they expire. To keep them in S3
@@ -86,9 +87,13 @@ instead, set `MCP_UPLOAD_STORAGE=s3` and the `MCP_S3_*` settings
 ([storage](storage.md#mcp-uploads)). With the `redis` profile, set
 `MCP_REDIS_ADDR=redis:6379` to keep rate limits in Redis.
 
-The MCP container reaches the API inside the Compose network under your public host
-name: Compose gives the `mocklet` service that name as an alias on the internal
-`backend` network while `MOCKLET_MCP=on`. Nothing leaves the VM.
+The MCP container calls the API directly at `http://mocklet-api:8080` and sends your
+domain as the `Host` header (`MOCKLET_API_HOST`), because Mocklet answers the API only for
+its own host name. Nothing leaves the VM. The MCP container has a fixed address on the
+Compose network (`MOCKLET_MCP_IP`, default `172.30.0.253`), which is added to the default
+`MOCKLET_TRUSTED_PROXIES` while `MOCKLET_MCP=on`, so Mocklet's rate limits and audit log
+see the AI client's address rather than the MCP container's. If you set
+`MOCKLET_TRUSTED_PROXIES` yourself, add `<MOCKLET_MCP_IP>/32` to it.
 
 With your own proxy instead of Caddy, route the MCP paths to `127.0.0.1:8087`: publish
 the port with a [Compose override](https://docs.docker.com/compose/how-tos/multiple-compose-files/merge/)
@@ -107,13 +112,25 @@ The chart adds the `<release>-mcp` Deployment and Service, a second Ingress for 
 paths on `<domain>` with nginx annotations that turn off buffering
 (`mcp.ingress.annotations`), a Secret with the token-exchange token and the upload signing
 key, and, when enabled, a NetworkPolicy, a PodDisruptionBudget and a ServiceMonitor for
-the MCP pods. The token-exchange port `8090` is added to the Mocklet Service, never to
-the Ingress.
+the MCP pods. The token-exchange port `8090` gets its own `ClusterIP` Service,
+`<release>-internal`, whatever `service.type` is, and is never added to the Ingress.
 
-By default the MCP pods call the API at `https://<domain>`, through the Ingress, because
-Mocklet routes API requests by host name. If your cluster has an internal URL that
-answers for `<domain>`, set `mcp.apiUrl`. With `networkPolicy.egress.enabled`, the MCP
-pods may use TCP 443 (`mcp.networkPolicy.allowHttpsEgress`).
+The MCP pods call the API directly at the Mocklet Service (`http://<release>:8080`) and
+send `<domain>` as the `Host` header (`MOCKLET_API_HOST`), because Mocklet answers the API
+only for its own host name. `mcp.apiUrl` overrides the URL. Mocklet then sees the MCP
+pod as the client: to keep the AI client's address in rate limits and the audit log,
+`trustedProxies` must also cover the MCP pods (usually the same pod CIDR as the Ingress
+controller). With `networkPolicy.egress.enabled`, the MCP pods may use TCP 443 for S3
+(`mcp.networkPolicy.allowHttpsEgress`).
+
+`mcp.allowedOrigins` adds browser origins to the defaults (claude.ai, claude.com,
+chatgpt.com). The MCP Ingress copies only the `ingress.annotations` keys listed in
+`mcp.ingress.inheritAnnotations` (the ingress class and TLS redirects by default), so
+cert-manager and authentication annotations stay on the main Ingress. When you raise
+`mcp.maxHarBytes`, raise `nginx.ingress.kubernetes.io/proxy-body-size` in
+`mcp.ingress.annotations` with it, to at least `maxHarBytes` plus a third (inline HAR
+content is base64-encoded). With GitOps (`helm template`, Argo CD), create the Secret
+yourself and set `mcp.existingSecret`: the generated one relies on `lookup`.
 
 One MCP replica with uploads in an `emptyDir` is the default. For more replicas, set
 `mcp.uploadStorage: s3` (it uses the `s3.*` connection; `mcp.s3Bucket` can name a
@@ -128,6 +145,10 @@ variable file and run the job again:
 ./nomad/scripts/init-variables.sh --add-mcp   # new installations already have them
 nomad job run -var-file=mocklet.vars.hcl nomad/mocklet.nomad.hcl
 ```
+
+The MCP task calls the first registered Mocklet address directly and sends `<domain>` as
+the `Host` header. Add the MCP clients' addresses to `trusted_proxies` so that Mocklet
+keeps the AI client's address. See [Nomad](nomad.md#remote-mcp-server).
 
 The job gets a `mcp` group (service `mocklet-mcp` with Traefik path rules on `<domain>`)
 and the server task a dynamic `internal` port registered as `mocklet-internal` without

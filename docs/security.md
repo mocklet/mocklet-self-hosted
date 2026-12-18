@@ -40,8 +40,9 @@ Use this checklist before exposing a self-hosted Mocklet installation to users.
   `serviceAccount.automount: false` settings.
 
 - **Remote MCP server**: keep the token-exchange listener (`MOCKLET_INTERNAL_ADDR`,
-  port `8090`) private. Compose never publishes it, the Helm chart adds it only to the
-  Service (and, with `networkPolicy.enabled`, allows only the MCP pods), and the Nomad job
+  port `8090`) private. Compose never publishes it, the Helm chart puts it only on the
+  `ClusterIP` Service `<release>-internal` (and, with `networkPolicy.enabled`, allows only
+  the MCP pods), and the Nomad job
   registers it without proxy tags: keep the Nomad clients' dynamic ports closed to other
   networks. The OAuth server needs outbound HTTPS from Mocklet to fetch client metadata
   documents (CIMD); it refuses private, loopback and link-local addresses. Without

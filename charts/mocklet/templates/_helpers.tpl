@@ -376,6 +376,10 @@ true
 {{- printf "%s-mcp" (include "mocklet.fullname" .) | trunc 63 | trimSuffix "-" }}
 {{- end }}
 
+{{- define "mocklet.internalServiceName" -}}
+{{- printf "%s-internal" (include "mocklet.fullname" .) | trunc 63 | trimSuffix "-" }}
+{{- end }}
+
 {{- define "mocklet.mcpImage" -}}
 {{- printf "%s:%s" .Values.mcp.image.repository (required "mcp.image.tag is required" .Values.mcp.image.tag) }}
 {{- end }}

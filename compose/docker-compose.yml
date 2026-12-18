@@ -48,7 +48,9 @@ services:
       MOCKLET_DOMAIN: ${MOCKLET_DOMAIN}
       MOCKLET_MOCK_DOMAIN: ${MOCKLET_MOCK_DOMAIN:-${MOCKLET_DOMAIN}}
       APP_PUBLIC_URL: ${APP_PUBLIC_URL:-https://${MOCKLET_DOMAIN}}
-      MOCKLET_TRUSTED_PROXIES: ${MOCKLET_TRUSTED_PROXIES-${MOCKLET_CADDY_IP:-172.30.0.254}/32}
+      # With MOCKLET_MCP=on, the MCP container's fixed address is trusted too, so
+      # Mocklet sees the end client's IP that the MCP server forwards.
+      MOCKLET_TRUSTED_PROXIES: ${MOCKLET_TRUSTED_PROXIES-${MOCKLET_CADDY_IP:-172.30.0.254}/32${MOCKLET_MCP:+,${MOCKLET_MCP_IP:-172.30.0.253}/32}}
       MOCKLET_HTTP_ADDR: ":8080"
       MOCKLET_DATA_DIR: /data
       MYSQL_DSN: mocklet:${MYSQL_PASSWORD}@tcp(mysql:3306)/mocklet?parseTime=true
@@ -82,6 +84,7 @@ services:
       MOCKLET_AUDIT_RETENTION: ${MOCKLET_AUDIT_RETENTION:-}
       # Remote MCP server (docs/mcp.md). MOCKLET_MCP=on turns on the OAuth server
       # and the internal token-exchange listener on :8090 (not published).
+      # Use on or leave it empty: other values are not supported.
       MOCKLET_OAUTH: ${MOCKLET_MCP:-}
       MOCKLET_INTERNAL_ADDR: ${MOCKLET_MCP:+:8090}
       MOCKLET_MCP_INTERNAL_TOKEN: ${MOCKLET_MCP:+${MOCKLET_MCP_INTERNAL_TOKEN:-}}
@@ -91,11 +94,10 @@ services:
       OAUTH_SIGNING_KEY: ${OAUTH_SIGNING_KEY:-}
     networks:
       default:
+        # Exists only on this network, so the MCP server's API calls arrive from
+        # its fixed (trusted) address here, never from the backend network.
+        aliases: [mocklet-api]
       backend:
-        # The MCP server calls the API with the public host name, which the
-        # server routes on. Resolves to this container only inside backend.
-        aliases:
-          - ${MOCKLET_MCP:+${MOCKLET_DOMAIN}}
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
@@ -134,12 +136,13 @@ services:
     environment:
       MCP_LISTEN: ":8087"
       MCP_PUBLIC_URL: ${MCP_PUBLIC_URL:-https://${MOCKLET_DOMAIN}/mcp}
-      MCP_ALLOWED_HOSTS: ${MOCKLET_DOMAIN}
-      MCP_ALLOWED_ORIGINS: ${MCP_ALLOWED_ORIGINS:-}
+      # Extra origins are added to the defaults (claude.ai, claude.com, chatgpt.com).
+      MCP_ALLOWED_ORIGINS: ${MCP_ALLOWED_ORIGINS:+https://claude.ai,https://claude.com,https://chatgpt.com,${MCP_ALLOWED_ORIGINS}}
       MCP_TRUSTED_PROXIES: ${MCP_TRUSTED_PROXIES-${MOCKLET_CADDY_IP:-172.30.0.254}/32}
-      # Mocklet answers the API only for its own host name: reach it inside the
-      # backend network under that name (an alias of the mocklet service).
-      MOCKLET_API_URL: http://${MOCKLET_DOMAIN}:8080
+      # Mocklet answers the API only for its own host name: call it directly and
+      # send that name as the Host header (needs an MCP release with MOCKLET_API_HOST).
+      MOCKLET_API_URL: http://mocklet-api:8080
+      MOCKLET_API_HOST: ${MOCKLET_DOMAIN}
       OAUTH_ISSUER: ${OAUTH_ISSUER:-https://${MOCKLET_DOMAIN}}
       # The internal listener serves the token exchange and the JWKS.
       OAUTH_JWKS_URL: http://mocklet:8090/.well-known/jwks.json
@@ -155,7 +158,11 @@ services:
       S3_ACCESS_KEY_ID: ${MCP_S3_ACCESS_KEY_ID:-}
       S3_SECRET_ACCESS_KEY: ${MCP_S3_SECRET_ACCESS_KEY:-}
       REDIS_ADDR: ${MCP_REDIS_ADDR:-}
-    networks: [default, backend]
+    networks:
+      default:
+        # Fixed, outside the automatic range: Mocklet trusts it as a proxy.
+        ipv4_address: ${MOCKLET_MCP_IP:-172.30.0.253}
+      backend:
     # Uploaded HAR files are short-lived: keep them in memory, writable by the
     # image's non-root user.
     tmpfs:

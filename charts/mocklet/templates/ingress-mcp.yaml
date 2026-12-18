@@ -7,7 +7,14 @@ The OAuth server paths (/oauth/*, /.well-known/oauth-authorization-server,
 */ -}}
 {{- $mcpName := include "mocklet.mcpFullname" . -}}
 {{- $domain := include "mocklet.domain" . -}}
-{{- $annotations := merge (deepCopy (.Values.mcp.ingress.annotations | default dict)) (.Values.ingress.annotations | default dict) -}}
+{{- /* Only listed keys of ingress.annotations are copied (no cert-manager or auth annotations). */ -}}
+{{- $inherited := dict -}}
+{{- range $key := .Values.mcp.ingress.inheritAnnotations | default list -}}
+  {{- if hasKey ($.Values.ingress.annotations | default dict) $key -}}
+    {{- $_ := set $inherited $key (index $.Values.ingress.annotations $key) -}}
+  {{- end -}}
+{{- end -}}
+{{- $annotations := merge (deepCopy (.Values.mcp.ingress.annotations | default dict)) $inherited -}}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:

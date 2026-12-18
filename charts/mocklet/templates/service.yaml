@@ -22,13 +22,6 @@ spec:
       targetPort: metrics
       protocol: TCP
     {{- end }}
-    {{- if include "mocklet.oauthEnabled" . }}
-    # Token exchange for the MCP server. Never routed by the Ingress.
-    - name: internal
-      port: {{ int .Values.oauth.internalPort }}
-      targetPort: internal
-      protocol: TCP
-    {{- end }}
   selector:
     {{- include "mocklet.componentSelectorLabels" (dict "context" . "component" "all") | nindent 4 }}
 {{- end }}

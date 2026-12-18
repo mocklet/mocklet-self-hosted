@@ -22,7 +22,7 @@ spec:
       from:
         {{- toYaml . | nindent 8 }}
         {{- if $.Values.mcp.enabled }}
-        # The MCP server, when mcp.apiUrl points at this Service.
+        # The MCP server calls the API directly.
         - podSelector:
             matchLabels:
               {{- include "mocklet.componentSelectorLabels" (dict "context" $ "component" "mcp") | nindent 14 }}

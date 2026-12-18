@@ -235,8 +235,8 @@ oauth:
   enabled: false
   # Public issuer URL (OAUTH_ISSUER). Defaults to https://<domain>.
   issuer: ""
-  # Internal listener for the MCP token exchange (MOCKLET_INTERNAL_ADDR). It is
-  # added to the Service but never to the Ingress.
+  # Internal listener for the MCP token exchange and JWKS (MOCKLET_INTERNAL_ADDR),
+  # on its own ClusterIP Service <fullname>-internal, never on the Ingress.
   internalPort: 8090
   signingKey:
     # Existing Secret with the token signing key (OAUTH_SIGNING_KEY, PEM, EC P-256).
@@ -257,15 +257,16 @@ mcp:
   replicaCount: 1
   # Public MCP URL (MCP_PUBLIC_URL, the OAuth resource). Defaults to https://<domain>/mcp.
   publicUrl: ""
-  # Mocklet API URL for the MCP server (MOCKLET_API_URL). Defaults to https://<domain>:
-  # Mocklet routes API requests by host name, so the request goes through the
-  # Ingress. Set an internal URL that answers for <domain> if you have one.
+  # Mocklet API URL for the MCP server (MOCKLET_API_URL). Defaults to the Service,
+  # http://<fullname>:<service.port>; the MCP server sends Host: <domain>
+  # (MOCKLET_API_HOST), because Mocklet answers the API only for its own host name.
   apiUrl: ""
   # JWKS URL (OAUTH_JWKS_URL). Defaults to Mocklet's internal listener
-  # (http://<fullname>:<oauth.internalPort>/.well-known/jwks.json).
+  # (http://<fullname>-internal:<oauth.internalPort>/.well-known/jwks.json).
   jwksUrl: ""
   # Secret with the token-exchange token and the upload URL signing key. When empty,
-  # the chart creates <fullname>-mcp and keeps its values across upgrades.
+  # the chart creates <fullname>-mcp and keeps its values across upgrades with
+  # lookup. With GitOps (helm template), create the Secret yourself and set this.
   existingSecret: ""
   existingSecretKeys:
     internalToken: internalToken
@@ -277,9 +278,11 @@ mcp:
   # Bucket for uploads when uploadStorage is s3. Defaults to s3.bucket.
   s3Bucket: ""
   uploadDirSizeLimit: 1Gi
-  # Largest HAR file in bytes (MCP_MAX_HAR_BYTES). Empty = server default (5 MiB); at most 100 MiB.
+  # Largest HAR file in bytes (MCP_MAX_HAR_BYTES). Empty = server default (5 MiB); at most
+  # 100 MiB. Raise mcp.ingress.annotations proxy-body-size with it.
   maxHarBytes: ""
-  # Extra browser origins allowed to call /mcp (MCP_ALLOWED_ORIGINS, comma-separated).
+  # Extra browser origins allowed to call /mcp, comma-separated. The chart adds them
+  # to the defaults https://claude.ai, https://claude.com and https://chatgpt.com.
   allowedOrigins: ""
   extraEnv: []
   extraEnvFrom: []
@@ -287,9 +290,15 @@ mcp:
     type: ClusterIP
     annotations: {}
   ingress:
-    # Added to ingress.annotations on the MCP paths only. MCP responses are streams:
-    # turn off proxy buffering and allow long reads. Keep proxy-body-size above
-    # maxHarBytes (uploads and inline HAR content).
+    # Keys of ingress.annotations copied to the MCP Ingress. Others (cert-manager,
+    # authentication, rate limits) stay on the main Ingress only.
+    inheritAnnotations:
+      - kubernetes.io/ingress.class
+      - nginx.ingress.kubernetes.io/ssl-redirect
+      - nginx.ingress.kubernetes.io/force-ssl-redirect
+    # Annotations of the MCP Ingress. MCP responses are streams: turn off proxy
+    # buffering and allow long reads. Raise proxy-body-size together with
+    # maxHarBytes: at least maxHarBytes plus a third (inline HAR is base64).
     annotations:
       nginx.ingress.kubernetes.io/proxy-buffering: "off"
       nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
@@ -306,8 +315,7 @@ mcp:
     enabled: false
     minAvailable: 1
   networkPolicy:
-    # With networkPolicy.egress.enabled: allow TCP 443 for the public API URL
-    # (through the Ingress) and S3.
+    # With networkPolicy.egress.enabled: allow TCP 443 (S3 uploads).
     allowHttpsEgress: true
     egressExtraRules: []
   podAnnotations: {}

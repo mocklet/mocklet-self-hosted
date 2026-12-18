@@ -270,7 +270,8 @@ expect_line "$env_file" "OAUTH_ISSUER=https://mocklet.example.com"
 expect_line "$env_file" "MCP_RESOURCE_URL=https://mocklet.example.com/mcp"
 expect_line "$env_file" "OAUTH_CONSENT_URL=https://mocklet.example.com/oauth/consent"
 # The MCP template looks up the token-exchange service, which registers with
-# the new server allocation: wait for a render that found it.
+# the new server allocation: wait for a render that found it (the template
+# restarts the task after up to 30 seconds of splay).
 i=0
 until internal=$(nomad service info -t '{{range .}}{{.Address}}:{{.Port}}{{end}}' mocklet-internal 2>/dev/null) && [ -n "$internal" ]; do
     i=$((i + 1))
@@ -282,15 +283,20 @@ while :; do
     mcp_file=$(wait_for_alloc_file mcp.env "$old_ids")
     grep -qxF "MOCKLET_AUTH_INTERNAL_URL=http://$internal" "$mcp_file" && break
     i=$((i + 1))
-    [ "$i" -lt 60 ] || fail "mcp.env lacks MOCKLET_AUTH_INTERNAL_URL=http://$internal: $(grep AUTH_INTERNAL "$mcp_file")"
+    [ "$i" -lt 120 ] || fail "mcp.env lacks MOCKLET_AUTH_INTERNAL_URL=http://$internal: $(grep AUTH_INTERNAL "$mcp_file")"
     sleep 1
 done
 expect_line "$mcp_file" "OAUTH_JWKS_URL=http://$internal/.well-known/jwks.json"
 expect_line "$mcp_file" "MOCKLET_MCP_INTERNAL_TOKEN=tok-test"
 expect_line "$mcp_file" "MCP_UPLOAD_HMAC_KEY=hmac-test"
 expect_line "$mcp_file" "MCP_PUBLIC_URL=https://mocklet.example.com/mcp"
-expect_line "$mcp_file" "MCP_ALLOWED_HOSTS=mocklet.example.com"
-expect_line "$mcp_file" "MOCKLET_API_URL=https://mocklet.example.com"
+api=$(nomad service info -t '{{range .}}{{.Address}}:{{.Port}}{{end}}' mocklet 2>/dev/null | head -n 1)
+[ -n "$api" ] || fail "the mocklet service is not registered"
+expect_line "$mcp_file" "MOCKLET_API_URL=http://$api"
+expect_line "$mcp_file" "MOCKLET_API_HOST=mocklet.example.com"
+if grep -q '^MCP_ALLOWED_HOSTS=' "$mcp_file"; then
+    fail "mcp.env sets MCP_ALLOWED_HOSTS"
+fi
 expect_line "$mcp_file" "OAUTH_ISSUER=https://mocklet.example.com"
 expect_line "$mcp_file" "MCP_UPLOAD_STORAGE=s3"
 expect_line "$mcp_file" "S3_BUCKET=mcp-bucket"

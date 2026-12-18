@@ -27,7 +27,7 @@ The server image is `mocklet/mocklet` on Docker Hub (mirror: `ghcr.io/mocklet/mo
 | `MOCKLET_SUBNET` | `172.30.0.0/24` | Compose network for Mocklet and the proxy. MySQL and Redis use a separate internal network. |
 | `MOCKLET_IP_RANGE` | `172.30.0.0/25` | [Automatic allocation range](https://docs.docker.com/reference/compose-file/networks/#ipam) within `MOCKLET_SUBNET`. |
 | `MOCKLET_CADDY_IP` | `172.30.0.254` | Fixed Caddy IPv4 address inside `MOCKLET_SUBNET` and outside `MOCKLET_IP_RANGE`. |
-| `MOCKLET_TRUSTED_PROXIES` | `MOCKLET_CADDY_IP/32` | Trust only Caddy for forwarded headers by default. For a [host proxy](reverse-proxy.md), set the proxy's source IP or bridge gateway as a `/32`. An empty value disables trust. |
+| `MOCKLET_TRUSTED_PROXIES` | `MOCKLET_CADDY_IP/32`, plus `MOCKLET_MCP_IP/32` when `MOCKLET_MCP=on` | Trust only Caddy for forwarded headers by default. For a [host proxy](reverse-proxy.md), set the proxy's source IP or bridge gateway as a `/32`. An empty value disables trust. |
 | `MYSQL_ROOT_PASSWORD` | Generated | Initializes MySQL root access. |
 | `MYSQL_DATABASE`, `MYSQL_USER` | Fixed at `mocklet` | Database and application account created at first start. |
 | `MYSQL_PASSWORD` | Generated | Initializes the `mocklet` database user. |
@@ -126,7 +126,8 @@ Mocklet server (OAuth server):
 
 | Variable | Compose value or default | Purpose |
 |---|---|---|
-| `MOCKLET_MCP` | Empty (Compose only) | Set `on` to turn on the OAuth server, the internal listener and the MCP routes in the bundled Caddy. Start the `mcp` profile as well. |
+| `MOCKLET_MCP` | Empty (Compose only) | Set `on` to turn on the OAuth server, the internal listener and the MCP routes in the bundled Caddy. Start the `mcp` profile as well. Only `on` and empty are supported. |
+| `MOCKLET_MCP_IP` | `172.30.0.253` (Compose only) | Fixed address of the MCP container. Added to the default `MOCKLET_TRUSTED_PROXIES` while `MOCKLET_MCP=on`. |
 | `MOCKLET_OAUTH` | `on` when `MOCKLET_MCP=on` | Turns on the OAuth 2.1 authorization server (`/oauth/*`, `/.well-known/oauth-authorization-server`, `/.well-known/jwks.json`). |
 | `MOCKLET_INTERNAL_ADDR` | `:8090` when `MOCKLET_MCP=on` | Internal listener for the MCP token exchange. Never publish it or route it through the proxy. |
 | `MOCKLET_MCP_INTERNAL_TOKEN` | Generated | Shared secret of Mocklet and the MCP server for the token exchange. Empty disables the exchange. |
@@ -142,9 +143,10 @@ MCP server (`mcp` service):
 | `MCP_IMAGE`, `MCP_VERSION` | `mocklet/mcp`, `1.8.0` | Image repository without a tag, and its release tag. |
 | `MCP_PUBLIC_URL` | `https://<domain>/mcp` | Public MCP URL given to AI clients. |
 | `MCP_LISTEN` | Fixed at `:8087` | Listener inside the container. |
-| `MOCKLET_API_URL` | `http://<domain>:8080` in Compose, `https://<domain>` in Helm and Nomad | Mocklet API. Mocklet routes the API by host name, so the URL must use `<domain>`. |
-| `OAUTH_JWKS_URL` | Mocklet's internal listener (`http://mocklet:8090/.well-known/jwks.json`) | Public keys used to verify access tokens. |
-| `MOCKLET_AUTH_INTERNAL_URL` | `http://mocklet:8090` | Mocklet's internal token-exchange listener. |
+| `MOCKLET_API_URL` | `http://mocklet-api:8080` in Compose, `http://<release>:8080` in Helm, the first Mocklet address in Nomad | Mocklet API, called directly. |
+| `MOCKLET_API_HOST` | `<domain>` | `Host` header of API calls: Mocklet answers the API only for its own host name. |
+| `OAUTH_JWKS_URL` | Mocklet's internal listener (`http://mocklet:8090/.well-known/jwks.json`; Helm: `http://<release>-internal:8090/...`) | Public keys used to verify access tokens. |
+| `MOCKLET_AUTH_INTERNAL_URL` | `http://mocklet:8090` (Helm: `http://<release>-internal:8090`) | Mocklet's internal token-exchange listener. |
 | `MCP_UPLOAD_HMAC_KEY` | Generated | Signs upload and download links. |
 | `MCP_UPLOAD_STORAGE` | `filesystem` | `filesystem` (one replica) or `s3`. See [storage](storage.md#mcp-uploads). |
 | `MCP_UPLOAD_DIR` | Fixed (`/uploads` tmpfs in Compose) | Directory for `filesystem` uploads. |
@@ -153,8 +155,7 @@ MCP server (`mcp` service):
 | `MCP_S3_ENDPOINT`, `MCP_S3_BUCKET`, `MCP_S3_REGION`, `MCP_S3_ACCESS_KEY_ID`, `MCP_S3_SECRET_ACCESS_KEY` | Unset (Compose only) | Passed to the MCP server as `S3_*` for `MCP_UPLOAD_STORAGE=s3`. |
 | `MCP_MAX_HAR_BYTES` | `5242880` (5 MiB) | Largest HAR file a tool accepts, up to 100 MiB. Raise the proxy body limit to match. |
 | `MCP_REDIS_ADDR` | Unset (Compose only) | Passed as `REDIS_ADDR`: rate limits in Redis instead of memory. Required for more than one MCP replica. |
-| `MCP_ALLOWED_ORIGINS` | claude.ai, claude.com, chatgpt.com | Comma-separated browser origins allowed to call `/mcp`. |
-| `MCP_ALLOWED_HOSTS` | `<domain>` | Host names the MCP server answers on. |
+| `MCP_ALLOWED_ORIGINS` | `https://claude.ai`, `https://claude.com`, `https://chatgpt.com` | Comma-separated browser origins allowed to call `/mcp`. The server's variable replaces the defaults; Compose and Helm add your value to them, in Nomad (`mcp_env`) list the defaults too. |
 | `MCP_METRICS_LISTEN` | Unset | Separate listener for `/metrics`; unset serves it on `8087` to direct (not proxied) requests. |
 | `MCP_TRUSTED_PROXIES` | Caddy's address (`MOCKLET_CADDY_IP/32`) | Proxies whose `X-Real-IP` the MCP server trusts. |
 

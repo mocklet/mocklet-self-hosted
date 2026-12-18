@@ -186,9 +186,17 @@ and run the job again. With it:
   with priority 10000, so it wins over the main router. The main router's certificate
   covers it. For another proxy, set `traefik = false` and route the paths in
   [Reverse proxy](reverse-proxy.md#remote-mcp-server) to the `mocklet-mcp` service;
-- the MCP task calls the API through the proxy at `https://<domain>` (`mcp_api_url`
-  changes it: Mocklet answers the API only for its own host name), so the Nomad clients
-  must resolve and reach `<domain>`.
+- the MCP task calls the first registered address of the Mocklet service directly and
+  sends `<domain>` as the `Host` header (`MOCKLET_API_HOST`): Mocklet answers the API
+  only for its own host name. `mcp_api_url` overrides the URL. Mocklet then sees the MCP
+  allocation's address as the client: add the Nomad clients' addresses (or the bridge
+  network the MCP task uses) to `trusted_proxies` to keep the AI client's address in rate
+  limits and the audit log;
+- the MCP task's template restarts it, with up to 30 seconds of splay, when the Mocklet or
+  `mocklet-internal` addresses change (for example after a server deployment). In-flight
+  tool calls fail and AI clients retry them;
+- `MCP_ALLOWED_ORIGINS` in `mcp_env` replaces the default browser origins: list
+  `https://claude.ai,https://claude.com,https://chatgpt.com` along with your own.
 
 Uploads are kept in the allocation directory. For more than one MCP allocation set
 `mcp_count`, `redis_addr` and `mcp_upload_storage = "s3"`; the MCP task reads every

@@ -51,21 +51,24 @@ spec:
               value: ":8087"
             - name: MCP_PUBLIC_URL
               value: {{ include "mocklet.mcpPublicUrl" . | quote }}
-            - name: MCP_ALLOWED_HOSTS
-              value: {{ $domain | quote }}
             {{- with .Values.trustedProxies }}
             - name: MCP_TRUSTED_PROXIES
               value: {{ . | quote }}
             {{- end }}
             {{- with $mcp.allowedOrigins }}
+            # The variable replaces the server's defaults: keep them in front.
             - name: MCP_ALLOWED_ORIGINS
-              value: {{ . | quote }}
+              value: {{ printf "https://claude.ai,https://claude.com,https://chatgpt.com,%s" . | quote }}
             {{- end }}
+            # Mocklet answers the API only for its own host name: call the Service
+            # directly and send that name as the Host header.
             - name: MOCKLET_API_URL
-              value: {{ $mcp.apiUrl | default (printf "https://%s" $domain) | quote }}
+              value: {{ $mcp.apiUrl | default (printf "http://%s:%d" (include "mocklet.fullname" .) (int .Values.service.port)) | quote }}
+            - name: MOCKLET_API_HOST
+              value: {{ $domain | quote }}
             - name: OAUTH_ISSUER
               value: {{ include "mocklet.oauthIssuer" . | quote }}
-            {{- $internalUrl := printf "http://%s:%d" (include "mocklet.fullname" .) (int .Values.oauth.internalPort) }}
+            {{- $internalUrl := printf "http://%s:%d" (include "mocklet.internalServiceName" .) (int .Values.oauth.internalPort) }}
             # Mocklet's internal listener serves the token exchange and the JWKS.
             - name: OAUTH_JWKS_URL
               value: {{ $mcp.jwksUrl | default (printf "%s/.well-known/jwks.json" $internalUrl) | quote }}

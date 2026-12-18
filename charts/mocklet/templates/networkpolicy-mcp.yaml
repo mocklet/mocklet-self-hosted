@@ -32,7 +32,7 @@ spec:
           port: 53
         - protocol: TCP
           port: 53
-    # Mocklet: API (when mcp.apiUrl points at the Service) and token exchange.
+    # Mocklet: API, token exchange and JWKS.
     - ports:
         - protocol: TCP
           port: 8080
@@ -52,7 +52,7 @@ spec:
       {{- end }}
     {{- end }}
     {{- if .Values.mcp.networkPolicy.allowHttpsEgress }}
-    # HTTPS: the public API URL through the Ingress (mcp.apiUrl default) and S3.
+    # HTTPS: S3 uploads (and mcp.apiUrl when it points outside the cluster).
     - ports:
         - protocol: TCP
           port: 443

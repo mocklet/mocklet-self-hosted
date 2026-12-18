@@ -53,16 +53,19 @@ compose_config:
     - docker compose -f compose/docker-compose.yml --profile caddy --profile mcp config --quiet
     - docker compose -f compose/docker-compose.yml --profile caddy --profile redis --profile mcp config --quiet
     - MOCKLET_MCP=on docker compose -f compose/docker-compose.yml --profile caddy --profile redis --profile mcp config --quiet
-    # Off by default: no OAuth settings and no MCP host alias for the server.
+    # Off by default: no OAuth settings for the server.
     - |
       set -eu
       cfg=$(docker compose -f compose/docker-compose.yml config --format json)
       echo "$cfg" | grep -q '"MOCKLET_OAUTH": ""'
       echo "$cfg" | grep -q '"MOCKLET_INTERNAL_ADDR": ""'
+      echo "$cfg" | grep -q '"MOCKLET_TRUSTED_PROXIES": "172.30.0.254/32"'
       cfg=$(MOCKLET_MCP=on docker compose -f compose/docker-compose.yml --profile mcp config --format json)
       echo "$cfg" | grep -q '"MOCKLET_OAUTH": "on"'
       echo "$cfg" | grep -q '"MOCKLET_INTERNAL_ADDR": ":8090"'
-      echo "$cfg" | grep -q '"MOCKLET_API_URL": "http://mocklet.example.com:8080"'
+      echo "$cfg" | grep -q '"MOCKLET_API_URL": "http://mocklet-api:8080"'
+      echo "$cfg" | grep -q '"MOCKLET_API_HOST": "mocklet.example.com"'
+      echo "$cfg" | grep -q '"MOCKLET_TRUSTED_PROXIES": "172.30.0.254/32,172.30.0.253/32"'
     - cp compose/runner/.env.example compose/runner/.env
     # The runner refuses to start without a token: config must fail while it is empty.
     - |
@@ -217,6 +220,39 @@ helm_lint:
         echo "the default values must not enable the OAuth server or the MCP server" >&2
         exit 1
       fi
+      # The token-exchange port stays on a ClusterIP Service whatever service.type is,
+      # the API is called through the Mocklet Service with the domain as Host, and
+      # only listed annotations reach the MCP Ingress.
+      mcp_render=$(helm template mocklet charts/mocklet -f charts/mocklet/ci/mcp-values.yaml \
+        --set service.type=LoadBalancer --set mcp.allowedOrigins=https://example.com \
+        --set-string 'ingress.annotations.cert-manager\.io/cluster-issuer=le' \
+        --set-string 'ingress.annotations.nginx\.ingress\.kubernetes\.io/ssl-redirect=true')
+      mcp_svc() {
+        helm template mocklet charts/mocklet -f charts/mocklet/ci/mcp-values.yaml --set service.type=LoadBalancer \
+          --show-only "templates/$1"
+      }
+      mcp_svc service-internal.yaml | grep -q 'type: ClusterIP' || { echo "mocklet-internal must be ClusterIP" >&2; exit 1; }
+      if mcp_svc service.yaml | grep -q 'internal'; then
+        echo "the main Service must not carry the internal port" >&2
+        exit 1
+      fi
+      echo "$mcp_render" | grep -A1 'name: MOCKLET_API_URL' | grep -q 'value: "http://mocklet:8080"' \
+        || { echo "MOCKLET_API_URL must default to the Mocklet Service" >&2; exit 1; }
+      echo "$mcp_render" | grep -A1 'name: MOCKLET_API_HOST' | grep -q 'value: "mocklet.example.com"' \
+        || { echo "MOCKLET_API_HOST must be the domain" >&2; exit 1; }
+      echo "$mcp_render" | grep -A1 'name: MOCKLET_AUTH_INTERNAL_URL' | grep -q 'value: "http://mocklet-internal:8090"' \
+        || { echo "MOCKLET_AUTH_INTERNAL_URL must use mocklet-internal" >&2; exit 1; }
+      echo "$mcp_render" | grep -A1 'name: MCP_ALLOWED_ORIGINS' \
+        | grep -q 'value: "https://claude.ai,https://claude.com,https://chatgpt.com,https://example.com"' \
+        || { echo "MCP_ALLOWED_ORIGINS must keep the defaults" >&2; exit 1; }
+      if echo "$mcp_render" | grep -q 'MCP_ALLOWED_HOSTS'; then
+        echo "MCP_ALLOWED_HOSTS must not be set" >&2
+        exit 1
+      fi
+      [ "$(echo "$mcp_render" | grep -c 'cert-manager.io/cluster-issuer')" = 1 ] \
+        || { echo "cert-manager annotations must stay on the main Ingress" >&2; exit 1; }
+      [ "$(echo "$mcp_render" | grep -c 'ssl-redirect: "true"')" = 2 ] \
+        || { echo "ssl-redirect must be inherited by the MCP Ingress" >&2; exit 1; }
       runner_fail() {
         reason=$1; shift
         if helm template runner charts/mocklet-runner "$@" >/dev/null 2>&1; then
