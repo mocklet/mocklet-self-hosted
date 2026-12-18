@@ -3,7 +3,8 @@
 Run [Mocklet](https://mocklet.io) on your own infrastructure with the deployment
 files and installation guides in this repository.
 
-> **First release pending.** Docker Compose, the Helm chart and the Nomad jobs are ready for the first release.
+> The server image is released: `mocklet/mocklet` on Docker Hub, mirrored to `ghcr.io/mocklet/mocklet`, signed with cosign.
+> Full documentation: [docs.mocklet.io/self-hosting](https://docs.mocklet.io/self-hosting/).
 
 ## What is in this repository
 

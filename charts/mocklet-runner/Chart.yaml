@@ -28,7 +28,7 @@ annotations:
       image: docker.io/mocklet/mocklet:1.0.1
   artifacthub.io/links: |
     - name: Documentation
-      url: https://mocklet.io/docs/self-host
+      url: https://docs.mocklet.io/self-hosting/
     - name: Source
       url: https://gitlab.com/keystr0ke/mocklet-self-hosted
     - name: Server license (EULA)
