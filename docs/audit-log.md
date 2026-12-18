@@ -13,6 +13,10 @@ Mocklet records security-relevant actions in MySQL and can stream them to your S
   invitations.
 - Service users: create. Service tokens: create and revoke (never the token value).
 - Templates and mocks deleted by a user (expired mocks are not recorded).
+- With the [remote MCP server](mcp.md): AI client approvals and denials
+  (`oauth.authorize.approved`, `oauth.authorize.denied`), issued and refreshed tokens
+  (`oauth.token.issued`, `oauth.token.refreshed`), reuse of a refresh token
+  (`oauth.token.reuse_detected`) and revoked clients (`oauth.grant.revoked`).
 
 Each event has the time, action, outcome, actor (user, service token, system or CLI),
 target and workspace, plus the client IP, user agent and request ID where available

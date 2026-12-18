@@ -44,3 +44,16 @@ env = {
 
 cpu    = 500
 memory = 512
+
+# Remote MCP server for AI clients at https://<domain>/mcp, with Mocklet's OAuth
+# server. Needs the items mcp_internal_token and mcp_upload_hmac_key in the Nomad
+# Variable (init-variables.sh creates them; --add-mcp adds them to an existing one).
+# See docs/mcp.md.
+mcp_enabled = false
+# mcp_image          = "mocklet/mcp:1.8.0"
+# mcp_count          = 1                 # more than 1 needs redis_addr and S3 uploads
+# mcp_upload_storage = "filesystem"      # or "s3" (S3_* items in the Nomad Variable)
+# mcp_s3_bucket      = "mocklet-mcp-uploads"
+# mcp_env = {
+#   MCP_MAX_HAR_BYTES = "5242880"
+# }

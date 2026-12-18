@@ -164,6 +164,38 @@ Health checks call `/health`, which also checks MySQL (and Redis). After a datab
 outage of more than about two minutes Nomad restarts the allocations; they come back
 once the database is reachable.
 
+## Remote MCP server
+
+The optional [remote MCP server](mcp.md) runs as a second group, `mcp`, of the same job.
+It needs a Mocklet release with the OAuth server and two items in the Nomad Variable,
+`mcp_internal_token` and `mcp_upload_hmac_key`. `init-variables.sh` creates them for new
+installations; for an existing one run:
+
+```sh
+./nomad/scripts/init-variables.sh --add-mcp
+```
+
+Then set `mcp_enabled = true` (and `mcp_image`, pinned like `image`) in the variable file
+and run the job again. With it:
+
+- the server task turns on the OAuth server (`MOCKLET_OAUTH=on`) and gets a dynamic
+  port `internal` (container port `8090`) registered as `mocklet-internal` with
+  `traefik.enable=false`. The MCP task finds it through service discovery. Keep the
+  clients' dynamic port range closed to networks other than the Nomad clients;
+- the MCP service `mocklet-mcp` carries a Traefik router for the MCP paths of `<domain>`
+  with priority 10000, so it wins over the main router. The main router's certificate
+  covers it. For another proxy, set `traefik = false` and route the paths in
+  [Reverse proxy](reverse-proxy.md#remote-mcp-server) to the `mocklet-mcp` service;
+- the MCP task calls the API through the proxy at `https://<domain>` (`mcp_api_url`
+  changes it: Mocklet answers the API only for its own host name), so the Nomad clients
+  must resolve and reach `<domain>`.
+
+Uploads are kept in the allocation directory. For more than one MCP allocation set
+`mcp_count`, `redis_addr` and `mcp_upload_storage = "s3"`; the MCP task reads every
+`S3_*`, `MCP_*` and `REDIS_*` item of the Nomad Variable, and `mcp_s3_bucket` names a
+separate upload bucket. Non-secret settings go to the `mcp_env` map, for example
+`MCP_MAX_HAR_BYTES`. Health checks call `/healthz` with the `Host` header of `<domain>`.
+
 ## Metrics
 
 Set `metrics = true` in the variable file to serve Prometheus metrics on a separate

@@ -111,3 +111,88 @@ mocklet.example.com, *.mocklet.example.com {
 Reload your proxy and verify `https://mocklet.example.com/health`. Follow the
 [setup steps](compose.md#configure-and-start) to create the administrator, then
 test a mock using its full wildcard hostname.
+
+## Remote MCP server
+
+With the optional [remote MCP server](mcp.md), send these paths of the **main host only**
+to the MCP server (`127.0.0.1:8087` after publishing its port, or the `mcp` service) and
+everything else to Mocklet as before:
+
+- `/mcp` and `/mcp/*`;
+- `/uploads/*` and `/downloads/*`;
+- `/.well-known/oauth-protected-resource` and `/.well-known/oauth-protected-resource/*`.
+
+The OAuth paths stay with Mocklet: `/oauth/*`, `/.well-known/oauth-authorization-server`
+and `/.well-known/jwks.json`. Mock hosts keep every path.
+
+MCP responses can be event streams. Turn off response buffering for these paths, keep
+read and send timeouts at **300 seconds** or more, and set `X-Real-IP` to the client IP.
+Allow request bodies above `MCP_MAX_HAR_BYTES` (a HAR sent inline as base64 is about a
+third larger): `16m` covers the default 5 MiB.
+
+nginx, inside the `server` block of the main host (the one with `server_name
+mocklet.example.com`, separate from the mock wildcard):
+
+```nginx
+location ~ ^/(mcp(/|$)|uploads/|downloads/|\.well-known/oauth-protected-resource(/|$)) {
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header Connection "";
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_buffering off;
+    proxy_request_buffering off;
+    proxy_read_timeout 300s;
+    proxy_send_timeout 300s;
+    client_max_body_size 16m;
+    proxy_pass http://127.0.0.1:8087;
+}
+```
+
+Traefik v3: a second router with a higher priority. Traefik streams responses and has no
+response timeout by default.
+
+```yaml
+http:
+  routers:
+    mocklet-mcp:
+      entryPoints: [websecure]
+      rule: 'Host(`mocklet.example.com`) && (Path(`/mcp`) || PathPrefix(`/mcp/`) || PathPrefix(`/uploads/`) || PathPrefix(`/downloads/`) || Path(`/.well-known/oauth-protected-resource`) || PathPrefix(`/.well-known/oauth-protected-resource/`))'
+      priority: 10000
+      service: mocklet-mcp
+      tls: {}
+  services:
+    mocklet-mcp:
+      loadBalancer:
+        passHostHeader: true
+        servers:
+          - url: http://127.0.0.1:8087
+```
+
+Caddy: put a matcher before the catch-all `reverse_proxy` (the bundled
+[`compose/caddy/Caddyfile`](../compose/caddy/Caddyfile) does the same):
+
+```caddyfile
+mocklet.example.com, *.mocklet.example.com {
+    tls {
+        dns cloudflare {env.CADDY_DNS_TOKEN}
+    }
+    @mcp {
+        host mocklet.example.com
+        path /mcp /mcp/* /uploads/* /downloads/* /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/*
+    }
+    handle @mcp {
+        reverse_proxy 127.0.0.1:8087 {
+            header_up X-Real-IP {client_ip}
+            flush_interval -1
+        }
+    }
+    handle {
+        reverse_proxy 127.0.0.1:8080
+    }
+}
+```
+
+Set `MCP_TRUSTED_PROXIES` to the proxy's source address as seen by the MCP server, as
+for `MOCKLET_TRUSTED_PROXIES`.

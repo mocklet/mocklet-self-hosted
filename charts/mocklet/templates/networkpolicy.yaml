@@ -21,7 +21,30 @@ spec:
       {{- with .Values.networkPolicy.ingressFrom }}
       from:
         {{- toYaml . | nindent 8 }}
+        {{- if $.Values.mcp.enabled }}
+        # The MCP server, when mcp.apiUrl points at this Service.
+        - podSelector:
+            matchLabels:
+              {{- include "mocklet.componentSelectorLabels" (dict "context" $ "component" "mcp") | nindent 14 }}
+        {{- end }}
       {{- end }}
+    {{- if include "mocklet.oauthEnabled" . }}
+    {{- if or .Values.mcp.enabled .Values.networkPolicy.internalFrom }}
+    # Token exchange: only the MCP server (and networkPolicy.internalFrom).
+    - ports:
+        - protocol: TCP
+          port: {{ int .Values.oauth.internalPort }}
+      from:
+        {{- if .Values.mcp.enabled }}
+        - podSelector:
+            matchLabels:
+              {{- include "mocklet.componentSelectorLabels" (dict "context" . "component" "mcp") | nindent 14 }}
+        {{- end }}
+        {{- with .Values.networkPolicy.internalFrom }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    {{- end }}
+    {{- end }}
     {{- if .Values.metrics.enabled }}
     - ports:
         - protocol: TCP

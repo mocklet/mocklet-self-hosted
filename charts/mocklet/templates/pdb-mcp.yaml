@@ -1,0 +1,19 @@
+{{- if and .Values.mcp.enabled .Values.mcp.podDisruptionBudget.enabled (gt (int .Values.mcp.replicaCount) 1) -}}
+{{- $pdb := .Values.mcp.podDisruptionBudget -}}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "mocklet.mcpFullname" . }}
+  labels:
+    {{- include "mocklet.componentLabels" (dict "context" . "component" "mcp") | nindent 4 }}
+spec:
+  {{- if and (hasKey $pdb "minAvailable") (not (kindIs "invalid" $pdb.minAvailable)) (ne (toString $pdb.minAvailable) "") }}
+  minAvailable: {{ $pdb.minAvailable }}
+  {{- end }}
+  {{- if and (hasKey $pdb "maxUnavailable") (not (kindIs "invalid" $pdb.maxUnavailable)) (ne (toString $pdb.maxUnavailable) "") }}
+  maxUnavailable: {{ $pdb.maxUnavailable }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "mocklet.componentSelectorLabels" (dict "context" . "component" "mcp") | nindent 6 }}
+{{- end }}

@@ -179,6 +179,75 @@ variable "memory_max" {
   description = "Memory ceiling in MB when the cluster enables memory oversubscription; 0 disables it."
 }
 
+# Remote MCP server for AI clients (docs/mcp.md). Off by default.
+
+variable "mcp_enabled" {
+  type        = bool
+  default     = false
+  description = "Run the remote MCP server (group mcp) and turn on Mocklet's OAuth server. Needs a server release with OAuth."
+}
+
+variable "mcp_image" {
+  type    = string
+  default = "mocklet/mcp:1.8.0"
+}
+
+variable "mcp_count" {
+  type        = number
+  default     = 1
+  description = "MCP allocations. More than one needs redis_addr and mcp_upload_storage = \"s3\"."
+}
+
+variable "mcp_public_url" {
+  type        = string
+  default     = ""
+  description = "Public MCP URL (the OAuth resource). Defaults to https://<domain>/mcp."
+}
+
+variable "oauth_issuer" {
+  type        = string
+  default     = ""
+  description = "Public OAuth issuer. Defaults to https://<domain>."
+}
+
+variable "mcp_api_url" {
+  type        = string
+  default     = ""
+  description = "Mocklet API URL for the MCP server. Defaults to https://<domain> (through the proxy: Mocklet routes the API by host name)."
+}
+
+variable "mcp_upload_storage" {
+  type        = string
+  default     = "filesystem"
+  description = "filesystem (allocation directory, one allocation) or s3 (S3_* items in the Nomad Variable)."
+  validation {
+    condition     = contains(["filesystem", "s3"], var.mcp_upload_storage)
+    error_message = "Set mcp_upload_storage to filesystem or s3."
+  }
+}
+
+variable "mcp_s3_bucket" {
+  type        = string
+  default     = ""
+  description = "Bucket for MCP uploads when mcp_upload_storage is s3. Defaults to the S3_BUCKET item."
+}
+
+variable "mcp_env" {
+  type        = map(string)
+  default     = {}
+  description = "Non-secret settings of the MCP server, for example MCP_MAX_HAR_BYTES or MCP_ALLOWED_ORIGINS."
+}
+
+variable "mcp_cpu" {
+  type    = number
+  default = 200
+}
+
+variable "mcp_memory" {
+  type    = number
+  default = 256
+}
+
 locals {
   mock_domain = var.mock_domain != "" ? var.mock_domain : var.domain
   public_url  = var.public_url != "" ? var.public_url : "https://${var.domain}"
@@ -187,6 +256,57 @@ locals {
   # allocations would run without shared state. The error names the problem.
   scale_ok = var.count <= 1 || (var.redis_addr != "" && var.har_storage == "s3")
   count    = local.scale_ok ? var.count : file("ERROR: count > 1 needs redis_addr and har_storage = \"s3\"")
+
+  mcp_scale_ok = !var.mcp_enabled || var.mcp_count <= 1 || (var.redis_addr != "" && var.mcp_upload_storage == "s3")
+  mcp_count    = local.mcp_scale_ok ? var.mcp_count : file("ERROR: mcp_count > 1 needs redis_addr and mcp_upload_storage = \"s3\"")
+  mcp_groups   = var.mcp_enabled ? ["mcp"] : []
+
+  oauth_issuer     = var.oauth_issuer != "" ? var.oauth_issuer : "https://${var.domain}"
+  mcp_public_url   = var.mcp_public_url != "" ? var.mcp_public_url : "https://${var.domain}/mcp"
+  internal_service = "${var.service_name}-internal"
+  # OAuth server and token-exchange listener (:8090, a Nomad port without
+  # proxy tags) of the server task, only with mcp_enabled.
+  oauth_env = var.mcp_enabled ? {
+    MOCKLET_OAUTH         = "on"
+    MOCKLET_INTERNAL_ADDR = ":8090"
+    OAUTH_ISSUER          = local.oauth_issuer
+    MCP_RESOURCE_URL      = local.mcp_public_url
+    OAUTH_CONSENT_URL     = "${trimsuffix(local.public_url, "/")}/oauth/consent"
+  } : {}
+  oauth_secret_line = var.mcp_enabled ? "{{ with .mcp_internal_token }}MOCKLET_MCP_INTERNAL_TOKEN={{ . | toJSON }}{{ end }}" : ""
+
+  mcp_router = "${var.service_name}-mcp"
+  mcp_rule   = "Host(`${var.domain}`) && (Path(`/mcp`) || PathPrefix(`/mcp/`) || PathPrefix(`/uploads/`) || PathPrefix(`/downloads/`) || Path(`/.well-known/oauth-protected-resource`) || PathPrefix(`/.well-known/oauth-protected-resource/`))"
+  # The certificate of the main router covers <domain>; this router only adds paths.
+  mcp_traefik_tags = var.traefik ? [
+    "traefik.enable=true",
+    "traefik.http.routers.${local.mcp_router}.rule=${local.mcp_rule}",
+    "traefik.http.routers.${local.mcp_router}.priority=10000",
+    "traefik.http.routers.${local.mcp_router}.entrypoints=${var.traefik_entrypoint}",
+    "traefik.http.routers.${local.mcp_router}.tls=true",
+  ] : []
+
+  # Secrets of the MCP task: the shared token, the upload signing key and every
+  # S3_*, MCP_* or REDIS_* item. MOCKLET_AUTH_INTERNAL_URL points at the first
+  # registered token-exchange port.
+  internal_lookup = var.service_provider == "consul" ? "service" : "nomadService"
+  mcp_template    = <<-EOT
+    {{- with nomadVar "${local.secrets_var}" }}
+    {{- with .mcp_internal_token }}
+    MOCKLET_MCP_INTERNAL_TOKEN={{ . | toJSON }}
+    {{- end }}
+    {{- with .mcp_upload_hmac_key }}
+    MCP_UPLOAD_HMAC_KEY={{ . | toJSON }}
+    {{- end }}
+    {{- range $k, $v := . }}{{ if regexMatch "^(S3|MCP|REDIS)_[A-Z0-9_]*$" $k }}
+    {{ $k }}={{ $v | toJSON }}
+    {{- end }}{{ end }}
+    {{- end }}
+    ${var.mcp_s3_bucket != "" ? "S3_BUCKET=${jsonencode(var.mcp_s3_bucket)}" : ""}
+    {{- $internal := "${local.internal_service}-service-not-found:8090" }}
+    {{- with ${local.internal_lookup} ${jsonencode(local.internal_service)} }}{{ with index . 0 }}{{ $internal = printf "%s:%d" .Address .Port }}{{ end }}{{ end }}
+    MOCKLET_AUTH_INTERNAL_URL=http://{{ $internal }}
+  EOT
 
   mock_host_regexp = "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.${replace(local.mock_domain, ".", "\\.")}$"
   traefik_router   = var.service_name
@@ -236,6 +356,7 @@ locals {
     JWT_SECRET={{ .jwt_secret | toJSON }}
     MOCKLET_SECRET_KEY={{ .secret_key | toJSON }}
     MYSQL_DSN={{ printf "%s:%s@tcp(%s)/%s?%s" ${jsonencode(var.mysql_user)} .mysql_password $mysql ${jsonencode(var.mysql_database)} ${jsonencode(var.mysql_params)} | toJSON }}
+    ${local.oauth_secret_line}
     {{- range $k, $v := . }}{{ if regexMatch "^[A-Z_][A-Z0-9_]*$" $k }}
     {{ $k }}={{ $v | toJSON }}
     {{- end }}{{ end }}
@@ -280,6 +401,14 @@ job "mocklet" {
           to = 9090
         }
       }
+      # Token exchange for the MCP server; never routed by the proxy.
+      dynamic "port" {
+        for_each = var.mcp_enabled ? ["internal"] : []
+        labels   = [port.value]
+        content {
+          to = 8090
+        }
+      }
       dynamic "port" {
         for_each = var.http_port > 0 ? ["http"] : []
         labels   = [port.value]
@@ -318,6 +447,16 @@ job "mocklet" {
         port     = "metrics"
         provider = var.service_provider
         tags     = ["prometheus", "traefik.enable=false"]
+      }
+    }
+
+    dynamic "service" {
+      for_each = var.mcp_enabled ? ["internal"] : []
+      content {
+        name     = local.internal_service
+        port     = "internal"
+        provider = var.service_provider
+        tags     = ["traefik.enable=false"]
       }
     }
 
@@ -380,10 +519,10 @@ job "mocklet" {
       config {
         image = var.image
         args  = ["serve", "--role=all"]
-        ports = concat(["http"], var.metrics ? ["metrics"] : [])
+        ports = concat(["http"], var.metrics ? ["metrics"] : [], var.mcp_enabled ? ["internal"] : [])
       }
 
-      env = merge(local.common_env, {
+      env = merge(local.common_env, local.oauth_env, {
         # The migrate task has already applied migrations.
         MOCKLET_AUTO_MIGRATE    = "false"
         MOCKLET_LEADER_ELECTION = "true"
@@ -414,6 +553,80 @@ job "mocklet" {
         cpu        = var.cpu
         memory     = var.memory
         memory_max = var.memory_max
+      }
+    }
+  }
+
+  # Remote MCP server (docs/mcp.md), only with mcp_enabled.
+  dynamic "group" {
+    for_each = local.mcp_groups
+    labels   = [group.value]
+    content {
+      count = local.mcp_count
+
+      network {
+        port "http" {
+          to = 8087
+        }
+      }
+
+      shutdown_delay = "10s"
+
+      service {
+        name     = "${var.service_name}-mcp"
+        port     = "http"
+        provider = var.service_provider
+        tags     = local.mcp_traefik_tags
+
+        check {
+          name     = "healthz"
+          type     = "http"
+          path     = "/healthz"
+          interval = "10s"
+          timeout  = "3s"
+          # The server checks the Host header against its allowlist.
+          header {
+            Host = [var.domain]
+          }
+        }
+      }
+
+      task "mcp" {
+        driver = "docker"
+
+        config {
+          image = var.mcp_image
+          args  = ["--transport", "http"]
+          ports = ["http"]
+        }
+
+        env = merge(var.mcp_env, {
+          MCP_LISTEN          = ":8087"
+          MCP_PUBLIC_URL      = local.mcp_public_url
+          MCP_ALLOWED_HOSTS   = var.domain
+          MCP_TRUSTED_PROXIES = var.trusted_proxies
+          MOCKLET_API_URL     = var.mcp_api_url != "" ? var.mcp_api_url : "https://${var.domain}"
+          OAUTH_ISSUER        = local.oauth_issuer
+          MCP_UPLOAD_STORAGE  = var.mcp_upload_storage
+          # The allocation directory is writable by the image's non-root user.
+          MCP_UPLOAD_DIR = "/alloc/data/mcp-uploads"
+          REDIS_ADDR     = var.redis_addr
+        })
+
+        template {
+          data        = local.mcp_template
+          destination = "secrets/mcp.env"
+          env         = true
+          change_mode = "restart"
+        }
+
+        # In-flight tool calls take up to 55 seconds.
+        kill_timeout = "65s"
+
+        resources {
+          cpu    = var.mcp_cpu
+          memory = var.mcp_memory
+        }
       }
     }
   }

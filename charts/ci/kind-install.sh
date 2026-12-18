@@ -1,6 +1,8 @@
 #!/bin/sh
 # Installs charts/mocklet into a throwaway kind cluster next to a MySQL 8.4 pod
 # and checks that the release migrates, becomes ready and answers its API.
+# With KIND_MCP=true, then enables the remote MCP server (mcp.enabled) and checks
+# the OAuth and protected resource metadata (MCP_IMAGE_TAG overrides the MCP image).
 # Runs in CI against a Docker-in-Docker daemon reachable as $KIND_DOCKER_HOST_NAME.
 set -eu
 
@@ -101,4 +103,29 @@ kill "$pf" || true
 # Upgrading in place must keep working: Secret kept by lookup, migration hook reruns,
 # and the changed pod annotation forces a rollout.
 helm upgrade mocklet charts/mocklet -n "$ns" --reuse-values --set-string podAnnotations.ci-upgrade=1 --wait --timeout 15m
+
+if [ "${KIND_MCP:-false}" = true ]; then
+	helm upgrade mocklet charts/mocklet -n "$ns" --reuse-values --set mcp.enabled=true \
+		${MCP_IMAGE_TAG:+--set mcp.image.tag="$MCP_IMAGE_TAG"} --wait --timeout 15m
+	kubectl -n "$ns" port-forward svc/mocklet 18080:8080 >/tmp/port-forward.log 2>&1 &
+	pf=$!
+	kubectl -n "$ns" port-forward svc/mocklet-mcp 18087:8087 >/tmp/port-forward-mcp.log 2>&1 &
+	pf_mcp=$!
+	attempts=0
+	until curl -fsS -H "Host: mocklet.test" http://127.0.0.1:18087/.well-known/oauth-protected-resource/mcp >/tmp/prm.json 2>/dev/null; do
+		attempts=$((attempts + 1))
+		[ "$attempts" -lt 30 ] || { cat /tmp/port-forward-mcp.log; exit 1; }
+		sleep 2
+	done
+	jq -e '.resource == "https://mocklet.test/mcp" and (.authorization_servers | index("https://mocklet.test"))' /tmp/prm.json
+	curl -fsS -H "Host: mocklet.test" http://127.0.0.1:18080/.well-known/oauth-authorization-server |
+		jq -e '.issuer == "https://mocklet.test" and .token_endpoint == "https://mocklet.test/oauth/token"'
+	# Without a token, /mcp answers 401 and points at the protected resource metadata.
+	status=$(curl -sS -o /dev/null -D /tmp/mcp-headers -w '%{http_code}' -H "Host: mocklet.test" \
+		-H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+		-d '{"jsonrpc":"2.0","id":1,"method":"ping"}' http://127.0.0.1:18087/mcp)
+	[ "$status" = 401 ] || { echo "expected 401 from /mcp without a token, got $status" >&2; exit 1; }
+	grep -qi '^www-authenticate:.*resource_metadata=' /tmp/mcp-headers
+	kill "$pf" "$pf_mcp" || true
+fi
 echo "kind install OK"

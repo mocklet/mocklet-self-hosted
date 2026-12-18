@@ -107,3 +107,33 @@ log driver (Docker `json-file` with rotation is configured in `compose/docker-co
   instance ID as private and never share it in public issues or logs. See
   [Telemetry and update checks](telemetry.md).
 - Always redact tokens, passwords, connection strings and instance IDs before sharing logs.
+
+## Remote MCP server
+
+The [remote MCP server](mcp.md) answers `GET /healthz` and serves Prometheus metrics at
+`/metrics` on its own port `8087`; the proxy routes only the MCP paths, so neither is
+public, and `/metrics` refuses requests that carry `X-Real-IP` or `X-Forwarded-For`
+(that is, requests through a proxy). Set `MCP_METRICS_LISTEN` (for example `:9091`) to
+serve metrics on a separate port instead. The Helm chart scrapes port `8087` with
+`mcp.metrics.serviceMonitor.enabled: true`; in Compose, attach Prometheus to the
+`mocklet_default` network and scrape `mcp:8087`.
+
+| Metric | Meaning |
+|---|---|
+| `mocklet_mcp_requests_total{method,tool,result}` | MCP requests and tool calls by result. |
+| `mocklet_mcp_tool_duration_seconds{tool}` | Tool call duration. |
+| `mocklet_mcp_auth_failures_total{reason}` | Rejected tokens (missing, expired, revoked, wrong audience). |
+| `mocklet_mcp_upstream_errors_total{status}` | Errors from the Mocklet API. |
+| `mocklet_mcp_uploads_total{source,result}`, `mocklet_mcp_uploads_bytes` | HAR uploads. |
+| `mocklet_mcp_inflight` | Requests in progress. |
+| `mocklet_mcp_rate_limited_total` | Requests refused with `429`. |
+| `mocklet_mcp_clients_total{client_name}` | Sessions by client name. |
+
+The OAuth server in Mocklet adds `mocklet_oauth_tokens_issued_total{grant,client_kind}`,
+`mocklet_oauth_errors_total{endpoint,error}` and `mocklet_oauth_cimd_fetch_seconds` to the
+server metrics.
+
+Suggested alerts: the MCP server down for more than 2 minutes; more than 5% of MCP
+requests failing over 10 minutes; p95 tool duration above 20 seconds; p95 of
+`/oauth/token` above 2 seconds (clients give up after 10); a burst of
+`mocklet_mcp_auth_failures_total` or of `oauth.token.reuse_detected` audit events.

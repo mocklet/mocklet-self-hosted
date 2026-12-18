@@ -112,6 +112,34 @@ New team members can still sign in with Google when it is configured (the email 
 limit applies). If neither email nor Google sign-in is available, only the first
 administrator created during setup has an account.
 
+## AI clients and OAuth
+
+With the optional [remote MCP server](mcp.md), Mocklet also acts as an OAuth 2.1
+authorization server for AI clients (Claude, ChatGPT, Claude Code, Codex, Cursor):
+
+1. The client opens `https://<domain>/oauth/authorize` in the browser. The user signs in
+   as usual (password or Google; the same sign-up and email domain rules apply).
+2. The consent screen shows the client's name, the host it redirects to and the
+   requested access: `mocklet:read` (read-only tools) and `mocklet:write`. Approve or deny.
+3. The client receives an access token for one hour and a refresh token for 30 days of
+   inactivity. The tokens are valid only for the MCP server, never for the Mocklet API.
+
+The client acts with the user's workspace roles. A user without access to a workspace
+cannot reach it through a client either.
+
+**Connected apps.** Each user sees the clients they approved in **Settings → Connected
+apps** and can revoke them. Revoking stops the client within five minutes. Approvals,
+issued tokens and revocations are recorded in the [audit log](audit-log.md).
+
+**Service tokens instead of OAuth.** Clients that cannot run the OAuth flow can send a
+service token as `Authorization: Bearer mst_...` to `https://<domain>/mcp`. Create it for
+a service user in the web app under **Service users**. It has the same access as with
+the CLI.
+
+**Signing key.** Mocklet signs access tokens with an EC P-256 key. Unless you set
+`OAUTH_SIGNING_KEY`, it generates the key on first start and keeps it in MySQL, encrypted
+with `MOCKLET_SECRET_KEY`. Back up `MOCKLET_SECRET_KEY` with the database.
+
 ## Manage administrators
 
 List, grant or revoke instance administrator access with the `mocklet-server admin`

@@ -1,0 +1,64 @@
+{{- if and .Values.networkPolicy.enabled .Values.mcp.enabled -}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "mocklet.mcpFullname" . }}
+  labels:
+    {{- include "mocklet.componentLabels" (dict "context" . "component" "mcp") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "mocklet.componentSelectorLabels" (dict "context" . "component" "mcp") | nindent 6 }}
+  policyTypes:
+    - Ingress
+    {{- if .Values.networkPolicy.egress.enabled }}
+    - Egress
+    {{- end }}
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 8087
+      {{- with .Values.networkPolicy.ingressFrom }}
+      from:
+        {{- toYaml . | nindent 8 }}
+        {{- with $.Values.networkPolicy.metricsFrom }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- end }}
+  {{- if .Values.networkPolicy.egress.enabled }}
+  egress:
+    - ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # Mocklet: API (when mcp.apiUrl points at the Service) and token exchange.
+    - ports:
+        - protocol: TCP
+          port: 8080
+        - protocol: TCP
+          port: {{ int .Values.oauth.internalPort }}
+      to:
+        - podSelector:
+            matchLabels:
+              {{- include "mocklet.componentSelectorLabels" (dict "context" . "component" "all") | nindent 14 }}
+    {{- if .Values.redis.enabled }}
+    - ports:
+        - protocol: TCP
+          port: {{ int .Values.networkPolicy.egress.redisPort }}
+      {{- with .Values.networkPolicy.egress.redisTo }}
+      to:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    {{- end }}
+    {{- if .Values.mcp.networkPolicy.allowHttpsEgress }}
+    # HTTPS: the public API URL through the Ingress (mcp.apiUrl default), JWKS and S3.
+    - ports:
+        - protocol: TCP
+          port: 443
+    {{- end }}
+    {{- with .Values.mcp.networkPolicy.egressExtraRules }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- end }}
+{{- end }}

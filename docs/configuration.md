@@ -116,6 +116,48 @@ Changing the email provider or SMTP destination clears saved credentials unless
 you supply new ones. Environment-provided secrets also lock the connection settings.
 If the encryption key is lost, re-enter the saved credentials.
 
+## Remote MCP server
+
+Optional and off by default; see [Remote MCP server](mcp.md). In Compose, `MOCKLET_MCP`
+drives the other settings; Helm and Nomad set them from `mcp.*`/`oauth.*` values and
+`mcp_*` job variables.
+
+Mocklet server (OAuth server):
+
+| Variable | Compose value or default | Purpose |
+|---|---|---|
+| `MOCKLET_MCP` | Empty (Compose only) | Set `on` to turn on the OAuth server, the internal listener and the MCP routes in the bundled Caddy. Start the `mcp` profile as well. |
+| `MOCKLET_OAUTH` | `on` when `MOCKLET_MCP=on` | Turns on the OAuth 2.1 authorization server (`/oauth/*`, `/.well-known/oauth-authorization-server`, `/.well-known/jwks.json`). |
+| `MOCKLET_INTERNAL_ADDR` | `:8090` when `MOCKLET_MCP=on` | Internal listener for the MCP token exchange. Never publish it or route it through the proxy. |
+| `MOCKLET_MCP_INTERNAL_TOKEN` | Generated | Shared secret of Mocklet and the MCP server for the token exchange. Empty disables the exchange. |
+| `OAUTH_ISSUER` | `https://<domain>` | Public issuer URL. Change it only if clients reach Mocklet under another origin. |
+| `OAUTH_CONSENT_URL` | `<APP_PUBLIC_URL>/oauth/consent` | Consent page in the web UI that the authorize endpoint redirects to. |
+| `MCP_RESOURCE_URL` | `MCP_PUBLIC_URL` | The MCP URL that access tokens are issued for (their audience). |
+| `OAUTH_SIGNING_KEY` | Unset | Token signing key (PEM, EC P-256). When unset, Mocklet generates one on first start and keeps it in MySQL, encrypted with `MOCKLET_SECRET_KEY`. |
+
+MCP server (`mcp` service):
+
+| Variable | Compose value or default | Purpose |
+|---|---|---|
+| `MCP_IMAGE`, `MCP_VERSION` | `mocklet/mcp`, `1.8.0` | Image repository without a tag, and its release tag. |
+| `MCP_PUBLIC_URL` | `https://<domain>/mcp` | Public MCP URL given to AI clients. |
+| `MCP_LISTEN` | Fixed at `:8087` | Listener inside the container. |
+| `MOCKLET_API_URL` | `http://<domain>:8080` in Compose, `https://<domain>` in Helm and Nomad | Mocklet API. Mocklet routes the API by host name, so the URL must use `<domain>`. |
+| `OAUTH_JWKS_URL` | `<issuer>/.well-known/jwks.json` | Public keys used to verify access tokens. |
+| `MOCKLET_AUTH_INTERNAL_URL` | `http://mocklet:8090` | Mocklet's internal token-exchange listener. |
+| `MCP_UPLOAD_HMAC_KEY` | Generated | Signs upload and download links. |
+| `MCP_UPLOAD_STORAGE` | `filesystem` | `filesystem` (one replica) or `s3`. See [storage](storage.md#mcp-uploads). |
+| `MCP_UPLOAD_DIR` | Fixed (`/uploads` tmpfs in Compose) | Directory for `filesystem` uploads. |
+| `MCP_UPLOAD_TTL`, `MCP_UPLOAD_PREFIX` | Server defaults | How long an unused upload is kept, and the S3 key prefix (`mcp-uploads/`). |
+| `MCP_UPLOAD_TMPFS_SIZE` | `512m` (Compose only) | Size of the upload `tmpfs`. |
+| `MCP_S3_ENDPOINT`, `MCP_S3_BUCKET`, `MCP_S3_REGION`, `MCP_S3_ACCESS_KEY_ID`, `MCP_S3_SECRET_ACCESS_KEY` | Unset (Compose only) | Passed to the MCP server as `S3_*` for `MCP_UPLOAD_STORAGE=s3`. |
+| `MCP_MAX_HAR_BYTES` | `5242880` (5 MiB) | Largest HAR file a tool accepts, up to 100 MiB. Raise the proxy body limit to match. |
+| `MCP_REDIS_ADDR` | Unset (Compose only) | Passed as `REDIS_ADDR`: rate limits in Redis instead of memory. Required for more than one MCP replica. |
+| `MCP_ALLOWED_ORIGINS` | claude.ai, claude.com, chatgpt.com | Comma-separated browser origins allowed to call `/mcp`. |
+| `MCP_ALLOWED_HOSTS` | `<domain>` | Host names the MCP server answers on. |
+| `MCP_METRICS_LISTEN` | Unset | Separate listener for `/metrics`; unset serves it on `8087` to direct (not proxied) requests. |
+| `MCP_TRUSTED_PROXIES` | Caddy's address (`MOCKLET_CADDY_IP/32`) | Proxies whose `X-Real-IP` the MCP server trusts. |
+
 ## Guides
 
 Topic guides (DNS and TLS, sign-in, email, storage, sizing, monitoring, security,

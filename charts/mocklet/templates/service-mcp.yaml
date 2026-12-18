@@ -1,0 +1,21 @@
+{{- if .Values.mcp.enabled -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "mocklet.mcpFullname" . }}
+  labels:
+    {{- include "mocklet.componentLabels" (dict "context" . "component" "mcp") | nindent 4 }}
+  {{- with .Values.mcp.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.mcp.service.type }}
+  ports:
+    - name: http
+      port: 8087
+      targetPort: http
+      protocol: TCP
+  selector:
+    {{- include "mocklet.componentSelectorLabels" (dict "context" . "component" "mcp") | nindent 4 }}
+{{- end }}

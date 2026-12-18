@@ -39,6 +39,14 @@ Use this checklist before exposing a self-hosted Mocklet installation to users.
   non-root, `readOnlyRootFilesystem: true`, dropped capabilities and
   `serviceAccount.automount: false` settings.
 
+- **Remote MCP server**: keep the token-exchange listener (`MOCKLET_INTERNAL_ADDR`,
+  port `8090`) private. Compose never publishes it, the Helm chart adds it only to the
+  Service (and, with `networkPolicy.enabled`, allows only the MCP pods), and the Nomad job
+  registers it without proxy tags: keep the Nomad clients' dynamic ports closed to other
+  networks. The OAuth server needs outbound HTTPS from Mocklet to fetch client metadata
+  documents (CIMD); it refuses private, loopback and link-local addresses. Without
+  outbound access, clients fall back to dynamic registration. See [Remote MCP server](mcp.md).
+
 ## Secrets and keys
 
 - **Store secrets outside Git**: keep `JWT_SECRET`, `MOCKLET_SECRET_KEY`, database
@@ -56,6 +64,11 @@ Use this checklist before exposing a self-hosted Mocklet installation to users.
   characters, which Mocklet never logs). If you used `MOCKLET_ADMIN_EMAIL` and
   `MOCKLET_ADMIN_PASSWORD` to bootstrap the first admin, remove both variables and
   recreate the container or pod afterward.
+- **Protect the MCP secrets**: `MOCKLET_MCP_INTERNAL_TOKEN` lets the MCP server exchange
+  OAuth tokens for user sessions, and `MCP_UPLOAD_HMAC_KEY` signs upload links. Keep both
+  with the other secrets; rotating either needs a restart of Mocklet and the MCP server.
+  The OAuth signing key is stored in MySQL encrypted with `MOCKLET_SECRET_KEY` unless you
+  supply `OAUTH_SIGNING_KEY`; replacing it signs every AI client out.
 - **Scope third-party credentials**: limit DNS API tokens to editing the target DNS zone
   only, and limit S3 credentials to object read/write/delete inside the single HAR bucket.
 
@@ -71,6 +84,11 @@ Use this checklist before exposing a self-hosted Mocklet installation to users.
   `--role=all` the server migrates at startup with that DSN, so also set
   `MOCKLET_AUTO_MIGRATE=false` and run `mocklet-server migrate` separately (the Helm
   chart's `migrate.job` and the Nomad prestart task do this).
+
+- **Limits of the remote MCP server**: 20 requests per second per user, 10 uploads per
+  minute, 5 MiB per HAR file by default (`MCP_MAX_HAR_BYTES`), 8 MiB per request, and
+  browser calls only from the allowed origins (`MCP_ALLOWED_ORIGINS`). Read-only grants
+  (`mocklet:read`) cannot change anything.
 
 ## Audit
 

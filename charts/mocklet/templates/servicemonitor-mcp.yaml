@@ -1,0 +1,20 @@
+{{- if and .Values.mcp.enabled .Values.mcp.metrics.serviceMonitor.enabled -}}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "mocklet.mcpFullname" . }}
+  labels:
+    {{- include "mocklet.componentLabels" (dict "context" . "component" "mcp") | nindent 4 }}
+    {{- with .Values.mcp.metrics.serviceMonitor.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "mocklet.componentSelectorLabels" (dict "context" . "component" "mcp") | nindent 6 }}
+  endpoints:
+    # /metrics is on the MCP port; the Ingress routes only the MCP paths.
+    - port: http
+      path: /metrics
+      interval: {{ .Values.mcp.metrics.serviceMonitor.interval }}
+{{- end }}

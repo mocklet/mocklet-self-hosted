@@ -49,6 +49,20 @@ compose_config:
     - docker compose -f compose/docker-compose.yml --profile caddy config --quiet
     - docker compose -f compose/docker-compose.yml --profile redis config --quiet
     - docker compose -f compose/docker-compose.yml --profile caddy --profile redis config --quiet
+    - docker compose -f compose/docker-compose.yml --profile mcp config --quiet
+    - docker compose -f compose/docker-compose.yml --profile caddy --profile mcp config --quiet
+    - docker compose -f compose/docker-compose.yml --profile caddy --profile redis --profile mcp config --quiet
+    - MOCKLET_MCP=on docker compose -f compose/docker-compose.yml --profile caddy --profile redis --profile mcp config --quiet
+    # Off by default: no OAuth settings and no MCP host alias for the server.
+    - |
+      set -eu
+      cfg=$(docker compose -f compose/docker-compose.yml config --format json)
+      echo "$cfg" | grep -q '"MOCKLET_OAUTH": ""'
+      echo "$cfg" | grep -q '"MOCKLET_INTERNAL_ADDR": ""'
+      cfg=$(MOCKLET_MCP=on docker compose -f compose/docker-compose.yml --profile mcp config --format json)
+      echo "$cfg" | grep -q '"MOCKLET_OAUTH": "on"'
+      echo "$cfg" | grep -q '"MOCKLET_INTERNAL_ADDR": ":8090"'
+      echo "$cfg" | grep -q '"MOCKLET_API_URL": "http://mocklet.example.com:8080"'
     - cp compose/runner/.env.example compose/runner/.env
     # The runner refuses to start without a token: config must fail while it is empty.
     - |
@@ -189,6 +203,20 @@ helm_lint:
       expect_fail "ingress without trustedProxies" --set trustedProxies=
       expect_fail "TLS without secretName" --set ingress.tls.secretName=
       expect_fail "metrics port equal to the HTTP port" --set metrics.enabled=true --set metrics.port=8080
+      expect_fail "unknown MCP upload storage" --set mcp.enabled=true --set mcp.uploadStorage=nfs
+      expect_fail "MCP S3 uploads without s3.enabled" --set mcp.enabled=true --set mcp.uploadStorage=s3
+      expect_fail "two MCP replicas with filesystem uploads" --set mcp.enabled=true --set mcp.replicaCount=2 \
+        --set redis.enabled=true --set redis.addr=redis:6379
+      expect_fail "two MCP replicas without Redis" --set mcp.enabled=true --set mcp.replicaCount=2 --set mcp.uploadStorage=s3 \
+        --set s3.enabled=true --set s3.endpoint=https://s3.example.com --set s3.bucket=b --set s3.region=r \
+        --set s3.accessKeyId=k --set s3.secretAccessKey=s
+      expect_fail "OAuth internal port equal to the HTTP port" --set oauth.enabled=true --set oauth.internalPort=8080
+      expect_fail "MCP without an image tag" --set mcp.enabled=true --set mcp.image.tag=
+      # Off by default: no OAuth server and no MCP objects unless enabled.
+      if helm template mocklet charts/mocklet -f charts/mocklet/ci/default-values.yaml | grep -qE 'MOCKLET_OAUTH|component: mcp'; then
+        echo "the default values must not enable the OAuth server or the MCP server" >&2
+        exit 1
+      fi
       runner_fail() {
         reason=$1; shift
         if helm template runner charts/mocklet-runner "$@" >/dev/null 2>&1; then
@@ -280,6 +308,18 @@ helm_kind_install:
         export MOCKLET_IMAGE_TAG
       fi
       charts/ci/kind-install.sh
+
+# The same install, then the remote MCP server (charts/ci/kind-install.sh with
+# KIND_MCP=true). Manual until images with the OAuth server and the HTTP MCP
+# transport are published: set MOCKLET_IMAGE_TAG and MCP_IMAGE_TAG to test others.
+helm_kind_install_mcp:
+  extends: helm_kind_install
+  variables:
+    KIND_MCP: "true"
+  rules:
+    - if: $CI_COMMIT_BRANCH
+      when: manual
+      allow_failure: true
 
 helm_package:
   stage: package

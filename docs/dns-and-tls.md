@@ -34,6 +34,15 @@ Include those hostnames in your TLS certificate and proxy rules as well. When `m
 differs from `domain`, the Helm chart adds `api.<domain>` and `app.<domain>` to the Ingress
 and its TLS entry automatically.
 
+### Remote MCP server
+
+The optional [remote MCP server](mcp.md) and its OAuth server need no DNS records or
+certificates of their own: they are served by path on the main host
+(`https://<domain>/mcp`, `https://<domain>/oauth/*`, `https://<domain>/.well-known/*`).
+Do not create `mcp.` or `auth.` host names for them: any other single label under the
+mock domain is a mock. AI clients check the certificate of the main host, so use one
+from a public CA if claude.ai or ChatGPT must connect.
+
 ## Why wildcard certificates require DNS-01
 
 Public ACME certificate authorities such as Let's Encrypt issue wildcard certificates
