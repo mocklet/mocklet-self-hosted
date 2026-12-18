@@ -261,7 +261,8 @@ mcp:
   # Mocklet routes API requests by host name, so the request goes through the
   # Ingress. Set an internal URL that answers for <domain> if you have one.
   apiUrl: ""
-  # JWKS URL (OAUTH_JWKS_URL). Defaults to <issuer>/.well-known/jwks.json.
+  # JWKS URL (OAUTH_JWKS_URL). Defaults to Mocklet's internal listener
+  # (http://<fullname>:<oauth.internalPort>/.well-known/jwks.json).
   jwksUrl: ""
   # Secret with the token-exchange token and the upload URL signing key. When empty,
   # the chart creates <fullname>-mcp and keeps its values across upgrades.
@@ -305,8 +306,8 @@ mcp:
     enabled: false
     minAvailable: 1
   networkPolicy:
-    # With networkPolicy.egress.enabled: allow TCP 443 for the public API URL,
-    # JWKS and S3.
+    # With networkPolicy.egress.enabled: allow TCP 443 for the public API URL
+    # (through the Ingress) and S3.
     allowHttpsEgress: true
     egressExtraRules: []
   podAnnotations: {}

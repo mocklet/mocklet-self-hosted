@@ -143,7 +143,7 @@ MCP server (`mcp` service):
 | `MCP_PUBLIC_URL` | `https://<domain>/mcp` | Public MCP URL given to AI clients. |
 | `MCP_LISTEN` | Fixed at `:8087` | Listener inside the container. |
 | `MOCKLET_API_URL` | `http://<domain>:8080` in Compose, `https://<domain>` in Helm and Nomad | Mocklet API. Mocklet routes the API by host name, so the URL must use `<domain>`. |
-| `OAUTH_JWKS_URL` | `<issuer>/.well-known/jwks.json` | Public keys used to verify access tokens. |
+| `OAUTH_JWKS_URL` | Mocklet's internal listener (`http://mocklet:8090/.well-known/jwks.json`) | Public keys used to verify access tokens. |
 | `MOCKLET_AUTH_INTERNAL_URL` | `http://mocklet:8090` | Mocklet's internal token-exchange listener. |
 | `MCP_UPLOAD_HMAC_KEY` | Generated | Signs upload and download links. |
 | `MCP_UPLOAD_STORAGE` | `filesystem` | `filesystem` (one replica) or `s3`. See [storage](storage.md#mcp-uploads). |

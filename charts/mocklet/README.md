@@ -507,7 +507,7 @@ dump and HAR backup, and deploy the previous release tag.
 | `mcp.replicaCount` | int | `1` | MCP replicas (`>1` requires `mcp.uploadStorage: s3` and `redis.enabled`). |
 | `mcp.publicUrl` | string | `""` | Public MCP URL (`MCP_PUBLIC_URL`, also `MCP_RESOURCE_URL` of Mocklet; defaults to `https://<domain>/mcp`). |
 | `mcp.apiUrl` | string | `""` | API URL for the MCP server (`MOCKLET_API_URL`; defaults to `https://<domain>`, through the Ingress). |
-| `mcp.jwksUrl` | string | `""` | JWKS URL (`OAUTH_JWKS_URL`; defaults to `<issuer>/.well-known/jwks.json`). |
+| `mcp.jwksUrl` | string | `""` | JWKS URL (`OAUTH_JWKS_URL`; defaults to Mocklet's internal listener, `http://<fullname>:8090/.well-known/jwks.json`). |
 | `mcp.existingSecret` | string | `""` | Secret with `internalToken` and `uploadHmacKey` (generated as `<release>-mcp` when empty). |
 | `mcp.existingSecretKeys` | object | `{internalToken, uploadHmacKey}` | Key names in `mcp.existingSecret`. |
 | `mcp.uploadStorage` | string | `"filesystem"` | `filesystem` (`emptyDir`, one replica) or `s3` (the `s3.*` connection). |
@@ -525,7 +525,7 @@ dump and HAR backup, and deploy the previous release tag.
 | `mcp.metrics.serviceMonitor.labels` | object | `{}` | Extra labels of the ServiceMonitor. |
 | `mcp.podDisruptionBudget.enabled` | bool | `false` | PDB for the MCP pods (skipped with one replica). |
 | `mcp.podDisruptionBudget.minAvailable` | int/string | `1` | Minimum available MCP pods. |
-| `mcp.networkPolicy.allowHttpsEgress` | bool | `true` | With `networkPolicy.egress.enabled`, allow TCP 443 from the MCP pods (API through the Ingress, JWKS, S3). |
+| `mcp.networkPolicy.allowHttpsEgress` | bool | `true` | With `networkPolicy.egress.enabled`, allow TCP 443 from the MCP pods (API through the Ingress, S3). |
 | `mcp.networkPolicy.egressExtraRules` | list | `[]` | Additional egress rules of the MCP pods. |
 | `mcp.podAnnotations`, `mcp.podLabels` | object | `{}` | Annotations and labels on MCP pods. |
 | `mcp.podSecurityContext` | object | non-root uid/gid/fsGroup `65532`, `RuntimeDefault` seccomp | Pod security context of the MCP pods. |

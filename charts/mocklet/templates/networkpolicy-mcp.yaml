@@ -52,7 +52,7 @@ spec:
       {{- end }}
     {{- end }}
     {{- if .Values.mcp.networkPolicy.allowHttpsEgress }}
-    # HTTPS: the public API URL through the Ingress (mcp.apiUrl default), JWKS and S3.
+    # HTTPS: the public API URL through the Ingress (mcp.apiUrl default) and S3.
     - ports:
         - protocol: TCP
           port: 443

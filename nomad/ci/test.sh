@@ -285,6 +285,7 @@ while :; do
     [ "$i" -lt 60 ] || fail "mcp.env lacks MOCKLET_AUTH_INTERNAL_URL=http://$internal: $(grep AUTH_INTERNAL "$mcp_file")"
     sleep 1
 done
+expect_line "$mcp_file" "OAUTH_JWKS_URL=http://$internal/.well-known/jwks.json"
 expect_line "$mcp_file" "MOCKLET_MCP_INTERNAL_TOKEN=tok-test"
 expect_line "$mcp_file" "MCP_UPLOAD_HMAC_KEY=hmac-test"
 expect_line "$mcp_file" "MCP_PUBLIC_URL=https://mocklet.example.com/mcp"

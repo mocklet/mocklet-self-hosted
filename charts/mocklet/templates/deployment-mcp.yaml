@@ -65,12 +65,12 @@ spec:
               value: {{ $mcp.apiUrl | default (printf "https://%s" $domain) | quote }}
             - name: OAUTH_ISSUER
               value: {{ include "mocklet.oauthIssuer" . | quote }}
-            {{- with $mcp.jwksUrl }}
+            {{- $internalUrl := printf "http://%s:%d" (include "mocklet.fullname" .) (int .Values.oauth.internalPort) }}
+            # Mocklet's internal listener serves the token exchange and the JWKS.
             - name: OAUTH_JWKS_URL
-              value: {{ . | quote }}
-            {{- end }}
+              value: {{ $mcp.jwksUrl | default (printf "%s/.well-known/jwks.json" $internalUrl) | quote }}
             - name: MOCKLET_AUTH_INTERNAL_URL
-              value: {{ printf "http://%s:%d" (include "mocklet.fullname" .) (int .Values.oauth.internalPort) | quote }}
+              value: {{ $internalUrl | quote }}
             - name: MOCKLET_MCP_INTERNAL_TOKEN
               valueFrom:
                 secretKeyRef:

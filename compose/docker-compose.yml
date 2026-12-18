@@ -137,11 +137,12 @@ services:
       MCP_ALLOWED_HOSTS: ${MOCKLET_DOMAIN}
       MCP_ALLOWED_ORIGINS: ${MCP_ALLOWED_ORIGINS:-}
       MCP_TRUSTED_PROXIES: ${MCP_TRUSTED_PROXIES-${MOCKLET_CADDY_IP:-172.30.0.254}/32}
-      # The API and JWKS are reached inside the backend network under the public
-      # host name (an alias of the mocklet service), so no request leaves the VM.
+      # Mocklet answers the API only for its own host name: reach it inside the
+      # backend network under that name (an alias of the mocklet service).
       MOCKLET_API_URL: http://${MOCKLET_DOMAIN}:8080
       OAUTH_ISSUER: ${OAUTH_ISSUER:-https://${MOCKLET_DOMAIN}}
-      OAUTH_JWKS_URL: http://${MOCKLET_DOMAIN}:8080/.well-known/jwks.json
+      # The internal listener serves the token exchange and the JWKS.
+      OAUTH_JWKS_URL: http://mocklet:8090/.well-known/jwks.json
       MOCKLET_AUTH_INTERNAL_URL: http://mocklet:8090
       MOCKLET_MCP_INTERNAL_TOKEN: ${MOCKLET_MCP_INTERNAL_TOKEN:-}
       MCP_UPLOAD_HMAC_KEY: ${MCP_UPLOAD_HMAC_KEY:-}

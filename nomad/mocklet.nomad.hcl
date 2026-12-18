@@ -287,8 +287,8 @@ locals {
   ] : []
 
   # Secrets of the MCP task: the shared token, the upload signing key and every
-  # S3_*, MCP_* or REDIS_* item. MOCKLET_AUTH_INTERNAL_URL points at the first
-  # registered token-exchange port.
+  # S3_*, MCP_* or REDIS_* item. MOCKLET_AUTH_INTERNAL_URL and OAUTH_JWKS_URL
+  # point at the first registered internal port (token exchange and JWKS).
   internal_lookup = var.service_provider == "consul" ? "service" : "nomadService"
   mcp_template    = <<-EOT
     {{- with nomadVar "${local.secrets_var}" }}
@@ -306,6 +306,7 @@ locals {
     {{- $internal := "${local.internal_service}-service-not-found:8090" }}
     {{- with ${local.internal_lookup} ${jsonencode(local.internal_service)} }}{{ with index . 0 }}{{ $internal = printf "%s:%d" .Address .Port }}{{ end }}{{ end }}
     MOCKLET_AUTH_INTERNAL_URL=http://{{ $internal }}
+    OAUTH_JWKS_URL=http://{{ $internal }}/.well-known/jwks.json
   EOT
 
   mock_host_regexp = "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.${replace(local.mock_domain, ".", "\\.")}$"
