@@ -35,12 +35,10 @@ working as before and needs none of this. See [Connect clients](compose.md#conne
 
 ## Requirements
 
-<!-- TODO(release): replace the planned versions with the released ones. -->
-
 - **Mocklet server 1.2.0 or later**, the first release with the OAuth server. Older
   servers ignore `MOCKLET_OAUTH`. See the [compatibility matrix](support-policy.md#remote-mcp-server).
-- **MCP server image `mocklet/mcp` 1.8.0 or later** (mirror: `ghcr.io/mocklet/mcp`),
-  signed with the same [cosign key](../cosign.pub) as the server image.
+- **MCP server image `mocklet/mcp` 1.6.1 or later**, signed with the same
+  [cosign key](../cosign.pub) as the server image.
 - HTTPS on the main domain with a certificate that clients trust.
 - A proxy that streams responses: no response buffering on `/mcp` and a read timeout
   of at least 300 seconds. The bundled Caddy, the Helm chart's nginx Ingress annotations

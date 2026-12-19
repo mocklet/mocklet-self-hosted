@@ -12,7 +12,7 @@ The chart is published as an OCI artifact with each release; its version and `ap
 
 ```sh
 helm install mocklet oci://registry.gitlab.com/keystr0ke/mocklet-self-hosted/charts/mocklet \
-  --version 1.1.0 \
+  --version 1.2.0 \
   --namespace mocklet --create-namespace \
   --timeout 15m \
   -f my-values.yaml
@@ -518,8 +518,8 @@ dump and HAR backup, and deploy the previous release tag.
 | `oauth.signingKey.existingSecret` | string | `""` | Secret with the signing key (`OAUTH_SIGNING_KEY`, PEM, EC P-256). Empty: Mocklet generates one and keeps it in MySQL, encrypted with `secretKey`. |
 | `oauth.signingKey.key` | string | `"signingKey"` | Key name in `oauth.signingKey.existingSecret`. |
 | `mcp.enabled` | bool | `false` | Run the remote MCP server and turn on the OAuth server. |
-| `mcp.image.repository` | string | `"mocklet/mcp"` | MCP server image (mirror: `ghcr.io/mocklet/mcp`). |
-| `mcp.image.tag` | string | `"1.8.0"` | MCP server image tag. |
+| `mcp.image.repository` | string | `"mocklet/mcp"` | MCP server image. |
+| `mcp.image.tag` | string | `"1.6.1"` | MCP server image tag. |
 | `mcp.image.pullPolicy` | string | `"IfNotPresent"` | Image pull policy. |
 | `mcp.replicaCount` | int | `1` | MCP replicas (`>1` requires `mcp.uploadStorage: s3` and `redis.enabled`). |
 | `mcp.publicUrl` | string | `""` | Public MCP URL (`MCP_PUBLIC_URL`, also `MCP_RESOURCE_URL` of Mocklet; defaults to `https://<domain>/mcp`). |

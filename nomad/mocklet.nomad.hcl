@@ -21,7 +21,7 @@ variable "datacenters" {
 
 variable "image" {
   type    = string
-  default = "mocklet/mocklet:1.1.0"
+  default = "mocklet/mocklet:1.2.0"
 }
 
 variable "domain" {
@@ -189,7 +189,7 @@ variable "mcp_enabled" {
 
 variable "mcp_image" {
   type    = string
-  default = "mocklet/mcp:1.8.0"
+  default = "mocklet/mcp:1.6.1"
 }
 
 variable "mcp_count" {

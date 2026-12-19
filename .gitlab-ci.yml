@@ -109,7 +109,7 @@ nomad_jobs:
       sh -c 'mkdir /work && cd /work && tar -xf - && ./nomad/ci/container.sh'
 
 # Docker-in-Docker requires a privileged runner. Set MOCKLET_IMAGE to a repository
-# without a tag (registry ports are fine) and MOCKLET_VERSION to the tag (default 1.1.0).
+# without a tag (registry ports are fine) and MOCKLET_VERSION to the tag (default 1.2.0).
 # For private images, set all three registry variables and mask the password in GitLab.
 compose_smoke:
   stage: check
@@ -346,13 +346,16 @@ helm_kind_install:
       charts/ci/kind-install.sh
 
 # The same install, then the remote MCP server (charts/ci/kind-install.sh with
-# KIND_MCP=true). Manual until images with the OAuth server and the HTTP MCP
-# transport are published: set MOCKLET_IMAGE_TAG and MCP_IMAGE_TAG to test others.
+# KIND_MCP=true), with the chart's default images (appVersion and mcp.image.tag).
+# Runs on release tags without blocking the chart package; manual on branches.
+# Set MOCKLET_IMAGE_TAG and MCP_IMAGE_TAG when running it to test other images.
 helm_kind_install_mcp:
   extends: helm_kind_install
   variables:
     KIND_MCP: "true"
   rules:
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/'
+      allow_failure: true
     - if: $CI_COMMIT_BRANCH
       when: manual
       allow_failure: true
