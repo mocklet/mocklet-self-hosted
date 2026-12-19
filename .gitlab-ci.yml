@@ -327,6 +327,10 @@ helm_kind_install:
     - |
       set -eu
       apk add --no-cache curl jq
+      # The runners' path to GitHub and get.helm.sh is sometimes slow: a stalled
+      # download hung for 5 minutes and failed the job. Retry instead, and give
+      # up on a connection that moves less than 1 KB/s for 30 s.
+      printf '%s\n' 'retry = 4' 'retry-all-errors' 'retry-delay = 3' 'connect-timeout = 20' 'speed-limit = 1024' 'speed-time = 30' > "$HOME/.curlrc"
       cd /tmp
       curl -fsSLo kind "https://github.com/kubernetes-sigs/kind/releases/download/${KIND_VERSION}/kind-linux-amd64"
       curl -fsSL "https://github.com/kubernetes-sigs/kind/releases/download/${KIND_VERSION}/kind-linux-amd64.sha256sum" | awk '{print $1"  kind"}' | sha256sum -c -
