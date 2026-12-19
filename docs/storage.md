@@ -113,3 +113,20 @@ which is enough for small evaluations. Size `/data` for the total template HAR f
 team keeps plus headroom for in-flight `.har-tmp-*` uploads and growth. Monitor disk
 usage and expand the volume before it fills, or use S3 for multi-replica installs and
 elastic capacity.
+
+## MCP uploads
+
+The optional [remote MCP server](mcp.md) keeps HAR files that AI clients upload through
+a one-time link until a tool call passes them on to Mocklet or they expire
+(`MCP_UPLOAD_TTL`). Mocklet then stores the template HAR in its own backend as usual. Set `MCP_UPLOAD_STORAGE`:
+
+| Backend | When to use | Notes |
+|---|---|---|
+| `filesystem` | One MCP replica (the default) | Compose keeps files in a memory-backed `tmpfs` (`MCP_UPLOAD_TMPFS_SIZE`, default `512m`); Helm in an `emptyDir` (`mcp.uploadDirSizeLimit`, default `1Gi`); Nomad in the allocation directory. Files are lost on restart, which only cancels pending uploads. |
+| `s3` | More than one MCP replica | Same five `S3_*` settings as HAR storage. Compose: `MCP_S3_*` in `.env`. Helm: `mcp.uploadStorage: s3` uses the `s3.*` connection; `mcp.s3Bucket` names another bucket. Nomad: `mcp_upload_storage = "s3"` uses the `S3_*` items; `mcp_s3_bucket` names another bucket. |
+
+Uploads use the key prefix `mcp-uploads/` (`MCP_UPLOAD_PREFIX`), so they can share the
+HAR bucket. Add a lifecycle rule that deletes objects under that prefix after one day,
+or use a separate bucket (for example `mocklet-mcp-uploads`) with such a rule and S3
+credentials limited to it. The rule removes abandoned uploads. Uploads do not need
+backups.

@@ -264,6 +264,7 @@ Validate chart configuration invariants.
 {{- if and .Values.metrics.enabled (eq (int .Values.metrics.port) 8080) -}}
   {{- fail "metrics.port must differ from the HTTP port 8080" -}}
 {{- end -}}
+{{- include "mocklet.validateMcp" . -}}
 {{- if .Values.s3.enabled -}}
   {{- $_ := required "s3.endpoint is required when s3.enabled is true" .Values.s3.endpoint -}}
   {{- $_ := required "s3.bucket is required when s3.enabled is true" .Values.s3.bucket -}}
@@ -359,4 +360,117 @@ Shared environment variables for server workloads (reusable when split roles are
       name: {{ include "mocklet.s3SecretName" . }}
       key: {{ include "mocklet.s3SecretAccessKeyKey" . }}
 {{- end }}
+{{- end }}
+
+{{/*
+Remote MCP server and the OAuth server inside Mocklet (docs/mcp.md).
+The OAuth server is on when oauth.enabled or mcp.enabled is true.
+*/}}
+{{- define "mocklet.oauthEnabled" -}}
+{{- if or .Values.oauth.enabled .Values.mcp.enabled -}}
+true
+{{- end -}}
+{{- end }}
+
+{{- define "mocklet.mcpFullname" -}}
+{{- printf "%s-mcp" (include "mocklet.fullname" .) | trunc 63 | trimSuffix "-" }}
+{{- end }}
+
+{{- define "mocklet.internalServiceName" -}}
+{{- printf "%s-internal" (include "mocklet.fullname" .) | trunc 63 | trimSuffix "-" }}
+{{- end }}
+
+{{- define "mocklet.mcpImage" -}}
+{{- printf "%s:%s" .Values.mcp.image.repository (required "mcp.image.tag is required" .Values.mcp.image.tag) }}
+{{- end }}
+
+{{- define "mocklet.oauthIssuer" -}}
+{{- .Values.oauth.issuer | default (printf "https://%s" (include "mocklet.domain" .)) | trimSuffix "/" -}}
+{{- end }}
+
+{{- define "mocklet.mcpPublicUrl" -}}
+{{- .Values.mcp.publicUrl | default (printf "https://%s/mcp" (include "mocklet.domain" .)) -}}
+{{- end }}
+
+{{/*
+Secret with the token-exchange token and the upload signing key.
+*/}}
+{{- define "mocklet.mcpSecretName" -}}
+{{- if .Values.mcp.existingSecret }}
+{{- .Values.mcp.existingSecret }}
+{{- else }}
+{{- include "mocklet.mcpFullname" . }}
+{{- end }}
+{{- end }}
+
+{{- define "mocklet.mcpInternalTokenKey" -}}
+{{- if .Values.mcp.existingSecret }}
+{{- .Values.mcp.existingSecretKeys.internalToken | default "internalToken" }}
+{{- else }}
+{{- "internalToken" }}
+{{- end }}
+{{- end }}
+
+{{- define "mocklet.mcpUploadHmacKeyKey" -}}
+{{- if .Values.mcp.existingSecret }}
+{{- .Values.mcp.existingSecretKeys.uploadHmacKey | default "uploadHmacKey" }}
+{{- else }}
+{{- "uploadHmacKey" }}
+{{- end }}
+{{- end }}
+
+{{/*
+Environment of the Mocklet server for the OAuth server.
+*/}}
+{{- define "mocklet.oauthEnv" -}}
+- name: MOCKLET_OAUTH
+  value: "on"
+- name: MOCKLET_INTERNAL_ADDR
+  value: {{ printf ":%d" (int .Values.oauth.internalPort) | quote }}
+- name: MOCKLET_MCP_INTERNAL_TOKEN
+  valueFrom:
+    secretKeyRef:
+      name: {{ include "mocklet.mcpSecretName" . }}
+      key: {{ include "mocklet.mcpInternalTokenKey" . }}
+- name: OAUTH_ISSUER
+  value: {{ include "mocklet.oauthIssuer" . | quote }}
+- name: MCP_RESOURCE_URL
+  value: {{ include "mocklet.mcpPublicUrl" . | quote }}
+- name: OAUTH_CONSENT_URL
+  value: {{ printf "%s/oauth/consent" (include "mocklet.publicUrl" . | trimSuffix "/") | quote }}
+{{- with .Values.oauth.signingKey.existingSecret }}
+- name: OAUTH_SIGNING_KEY
+  valueFrom:
+    secretKeyRef:
+      name: {{ . }}
+      key: {{ $.Values.oauth.signingKey.key | default "signingKey" }}
+{{- end }}
+{{- end }}
+
+{{/*
+Validate the MCP and OAuth settings.
+*/}}
+{{- define "mocklet.validateMcp" -}}
+{{- if include "mocklet.oauthEnabled" . -}}
+  {{- $port := int .Values.oauth.internalPort -}}
+  {{- if or (eq $port 8080) (and .Values.metrics.enabled (eq $port (int .Values.metrics.port))) -}}
+    {{- fail "oauth.internalPort must differ from the HTTP port 8080 and metrics.port" -}}
+  {{- end -}}
+{{- end -}}
+{{- if .Values.mcp.enabled -}}
+  {{- if not (has .Values.mcp.uploadStorage (list "filesystem" "s3")) -}}
+    {{- fail (printf "mcp.uploadStorage must be filesystem or s3, not %q" (toString .Values.mcp.uploadStorage)) -}}
+  {{- end -}}
+  {{- if and (eq .Values.mcp.uploadStorage "s3") (not .Values.s3.enabled) -}}
+    {{- fail "mcp.uploadStorage=s3 uses the s3.* connection: set s3.enabled=true (mcp.s3Bucket can name a separate bucket)" -}}
+  {{- end -}}
+  {{- if gt (int .Values.mcp.replicaCount) 1 -}}
+    {{- if ne .Values.mcp.uploadStorage "s3" -}}
+      {{- fail "mcp.replicaCount > 1 requires mcp.uploadStorage=s3: filesystem uploads are local to one pod" -}}
+    {{- end -}}
+    {{- if not .Values.redis.enabled -}}
+      {{- fail "mcp.replicaCount > 1 requires Redis (redis.enabled=true) for shared rate limits" -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
 {{- end }}

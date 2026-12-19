@@ -37,3 +37,17 @@ See the [Helm chart README](../charts/mocklet/README.md).
 
 The example MySQL and Traefik jobs are for evaluation and are not covered by support.
 See [Install on Nomad](nomad.md).
+
+## Remote MCP server
+
+The [remote MCP server](mcp.md) is optional. It needs a Mocklet server with the OAuth
+server:
+
+| MCP server (`mocklet/mcp`) | Mocklet server (`mocklet/mocklet`) | Deployment files |
+|---|---|---|
+| 1.6.1 or later (HTTP transport) | 1.2.0 or later | 1.2.0 or later |
+| Earlier versions | Any | Stdio only: run on the user's machine with `MOCKLET_API_URL` and a service token |
+
+Use the newest MCP server release with a supported Mocklet release. The MCP server and
+Mocklet communicate through the public API and the token exchange, which keep backward
+compatibility within a major version.

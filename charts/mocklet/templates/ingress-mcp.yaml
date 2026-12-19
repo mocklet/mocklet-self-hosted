@@ -1,0 +1,53 @@
+{{- if and .Values.ingress.enabled .Values.mcp.enabled -}}
+{{- /*
+A separate Ingress for the MCP paths of the main host, so that its annotations
+(no response buffering, long timeouts) do not apply to the rest of Mocklet.
+The OAuth server paths (/oauth/*, /.well-known/oauth-authorization-server,
+/.well-known/jwks.json) stay on the main Ingress.
+*/ -}}
+{{- $mcpName := include "mocklet.mcpFullname" . -}}
+{{- $domain := include "mocklet.domain" . -}}
+{{- /* Only listed keys of ingress.annotations are copied (no cert-manager or auth annotations). */ -}}
+{{- $inherited := dict -}}
+{{- range $key := .Values.mcp.ingress.inheritAnnotations | default list -}}
+  {{- if hasKey ($.Values.ingress.annotations | default dict) $key -}}
+    {{- $_ := set $inherited $key (index $.Values.ingress.annotations $key) -}}
+  {{- end -}}
+{{- end -}}
+{{- $annotations := merge (deepCopy (.Values.mcp.ingress.annotations | default dict)) $inherited -}}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $mcpName }}
+  labels:
+    {{- include "mocklet.componentLabels" (dict "context" . "component" "mcp") | nindent 4 }}
+  {{- with $annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . | quote }}
+  {{- end }}
+  {{- if .Values.ingress.tls.enabled }}
+  tls:
+    - hosts:
+        - {{ $domain | quote }}
+      {{- with .Values.ingress.tls.secretName }}
+      secretName: {{ . | quote }}
+      {{- end }}
+  {{- end }}
+  rules:
+    - host: {{ $domain | quote }}
+      http:
+        paths:
+          {{- range list "/mcp" "/uploads" "/downloads" "/.well-known/oauth-protected-resource" }}
+          - path: {{ . }}
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $mcpName }}
+                port:
+                  name: http
+          {{- end }}
+{{- end }}

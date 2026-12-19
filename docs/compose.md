@@ -32,7 +32,7 @@ The server image is `mocklet/mocklet` on Docker Hub (mirror: `ghcr.io/mocklet/mo
 Use the deployment files and image tag from the same release.
 
 ```sh
-git clone --branch v1.1.0 https://gitlab.com/keystr0ke/mocklet-self-hosted.git
+git clone --branch v1.2.0 https://gitlab.com/keystr0ke/mocklet-self-hosted.git
 cd mocklet-self-hosted/compose
 ./scripts/init-env.sh
 ```
@@ -89,8 +89,11 @@ Use the public API origin without a trailing `/api/v1`.
   to the Mocklet CLI, set `MOCKLET_API_BASE_URL` and `MOCKLET_AUTH_BASE_URL`, or put
   `api_base_url` and `auth_base_url` in a CLI profile (see
   [Move templates from Mocklet Cloud](migrate-from-cloud.md)).
-- Set `MOCKLET_API_URL=https://mocklet.example.com` in the MCP server's environment
-  and restart the MCP server.
+- For AI clients, turn on the [remote MCP server](mcp.md) and give clients the URL
+  `https://mocklet.example.com/mcp`: they sign in with OAuth, nothing to install. The
+  local stdio MCP server still works without it: set
+  `MOCKLET_API_URL=https://mocklet.example.com` and a service token in its environment
+  and restart it.
 - In the browser extension's settings, set the API address to `https://mocklet.example.com`.
 
 ## Optional Redis
@@ -103,6 +106,21 @@ To use the included Redis, set `MOCKLET_REDIS=on`, keep `REDIS_ADDR=redis:6379`
 and run `docker compose --profile caddy --profile redis up -d`. The profile starts
 Redis and checks it with `redis-cli ping` before Mocklet starts. The setting tells
 Mocklet to use it. Include `--profile redis` on subsequent `up`, `ps` and `down` commands.
+
+## Optional remote MCP server
+
+The `mcp` profile runs the [remote MCP server](mcp.md) for AI clients at
+`https://<domain>/mcp`. Set `MOCKLET_MCP=on` in `.env` and add `--profile mcp` to `up`,
+`ps`, `pull` and `down`:
+
+```sh
+docker compose --profile caddy --profile mcp up -d
+```
+
+It needs a Mocklet release with the OAuth server. `init-env.sh` generates
+`MOCKLET_MCP_INTERNAL_TOKEN` and `MCP_UPLOAD_HMAC_KEY`; run it again after upgrading from
+an older release to add them. On upgrade, also pull the MCP image:
+`docker compose --profile mcp pull mcp`.
 
 ## Metrics
 
@@ -182,6 +200,7 @@ to `up` and `ps`. With your own proxy, skip the Caddy build and omit `--profile 
 ```sh
 docker compose pull mysql mocklet
 docker compose --profile redis pull redis      # only with bundled Redis
+docker compose --profile mcp pull mcp          # only with the remote MCP server
 docker compose --profile caddy build --pull caddy
 docker compose --profile caddy up -d
 docker compose --profile caddy ps
@@ -193,7 +212,7 @@ with the previous release.
 
 ## Uninstall
 
-Run `docker compose --profile caddy --profile redis down` to remove containers and
+Run `docker compose --profile caddy --profile redis --profile mcp down` to remove containers and
 networks while retaining named volumes. **Adding `-v` permanently deletes the database,
 HAR files and Caddy state.** After verifying a backup, use that option if you intend
 to erase the installation. Revoke the DNS token and securely remove `.env` when done.
@@ -208,6 +227,7 @@ to erase the installation. Revoke the DNS token and securely remove `.env` when 
 | Mocks return 404 | Verify the wildcard, one-label hostname and original `Host` header. The API and app aliases take priority. |
 | No setup token | Check `/api/v1/auth/setup/status`. Setup closes once an administrator exists. While pending, `docker compose restart mocklet` logs the generated token again. If you set `MOCKLET_SETUP_TOKEN`, use that value directly. |
 | HAR storage unavailable | Check that `/data` is mounted and writable by UID 1000, especially after restoring files. |
+| `/mcp` returns 404 or 502 | 404: `MOCKLET_MCP` is not `on`, so Caddy sends the path to Mocklet. 502: the `mcp` profile is not running. See [Remote MCP server](mcp.md). |
 
 Redact credentials, tokens and private data before sharing logs. Rendered Compose
 configuration can also contain secrets. Use `docker compose config --quiet` to validate it.

@@ -49,6 +49,23 @@ compose_config:
     - docker compose -f compose/docker-compose.yml --profile caddy config --quiet
     - docker compose -f compose/docker-compose.yml --profile redis config --quiet
     - docker compose -f compose/docker-compose.yml --profile caddy --profile redis config --quiet
+    - docker compose -f compose/docker-compose.yml --profile mcp config --quiet
+    - docker compose -f compose/docker-compose.yml --profile caddy --profile mcp config --quiet
+    - docker compose -f compose/docker-compose.yml --profile caddy --profile redis --profile mcp config --quiet
+    - MOCKLET_MCP=on docker compose -f compose/docker-compose.yml --profile caddy --profile redis --profile mcp config --quiet
+    # Off by default: no OAuth settings for the server.
+    - |
+      set -eu
+      cfg=$(docker compose -f compose/docker-compose.yml config --format json)
+      echo "$cfg" | grep -q '"MOCKLET_OAUTH": ""'
+      echo "$cfg" | grep -q '"MOCKLET_INTERNAL_ADDR": ""'
+      echo "$cfg" | grep -q '"MOCKLET_TRUSTED_PROXIES": "172.30.0.254/32"'
+      cfg=$(MOCKLET_MCP=on docker compose -f compose/docker-compose.yml --profile mcp config --format json)
+      echo "$cfg" | grep -q '"MOCKLET_OAUTH": "on"'
+      echo "$cfg" | grep -q '"MOCKLET_INTERNAL_ADDR": ":8090"'
+      echo "$cfg" | grep -q '"MOCKLET_API_URL": "http://mocklet-api:8080"'
+      echo "$cfg" | grep -q '"MOCKLET_API_HOST": "mocklet.example.com"'
+      echo "$cfg" | grep -q '"MOCKLET_TRUSTED_PROXIES": "172.30.0.254/32,172.30.0.253/32"'
     - cp compose/runner/.env.example compose/runner/.env
     # The runner refuses to start without a token: config must fail while it is empty.
     - |
@@ -92,7 +109,7 @@ nomad_jobs:
       sh -c 'mkdir /work && cd /work && tar -xf - && ./nomad/ci/container.sh'
 
 # Docker-in-Docker requires a privileged runner. Set MOCKLET_IMAGE to a repository
-# without a tag (registry ports are fine) and MOCKLET_VERSION to the tag (default 1.1.0).
+# without a tag (registry ports are fine) and MOCKLET_VERSION to the tag (default 1.2.0).
 # For private images, set all three registry variables and mask the password in GitLab.
 compose_smoke:
   stage: check
@@ -189,6 +206,53 @@ helm_lint:
       expect_fail "ingress without trustedProxies" --set trustedProxies=
       expect_fail "TLS without secretName" --set ingress.tls.secretName=
       expect_fail "metrics port equal to the HTTP port" --set metrics.enabled=true --set metrics.port=8080
+      expect_fail "unknown MCP upload storage" --set mcp.enabled=true --set mcp.uploadStorage=nfs
+      expect_fail "MCP S3 uploads without s3.enabled" --set mcp.enabled=true --set mcp.uploadStorage=s3
+      expect_fail "two MCP replicas with filesystem uploads" --set mcp.enabled=true --set mcp.replicaCount=2 \
+        --set redis.enabled=true --set redis.addr=redis:6379
+      expect_fail "two MCP replicas without Redis" --set mcp.enabled=true --set mcp.replicaCount=2 --set mcp.uploadStorage=s3 \
+        --set s3.enabled=true --set s3.endpoint=https://s3.example.com --set s3.bucket=b --set s3.region=r \
+        --set s3.accessKeyId=k --set s3.secretAccessKey=s
+      expect_fail "OAuth internal port equal to the HTTP port" --set oauth.enabled=true --set oauth.internalPort=8080
+      expect_fail "MCP without an image tag" --set mcp.enabled=true --set mcp.image.tag=
+      # Off by default: no OAuth server and no MCP objects unless enabled.
+      if helm template mocklet charts/mocklet -f charts/mocklet/ci/default-values.yaml | grep -qE 'MOCKLET_OAUTH|component: mcp'; then
+        echo "the default values must not enable the OAuth server or the MCP server" >&2
+        exit 1
+      fi
+      # The token-exchange port stays on a ClusterIP Service whatever service.type is,
+      # the API is called through the Mocklet Service with the domain as Host, and
+      # only listed annotations reach the MCP Ingress.
+      mcp_render=$(helm template mocklet charts/mocklet -f charts/mocklet/ci/mcp-values.yaml \
+        --set service.type=LoadBalancer --set mcp.allowedOrigins=https://example.com \
+        --set-string 'ingress.annotations.cert-manager\.io/cluster-issuer=le' \
+        --set-string 'ingress.annotations.nginx\.ingress\.kubernetes\.io/ssl-redirect=true')
+      mcp_svc() {
+        helm template mocklet charts/mocklet -f charts/mocklet/ci/mcp-values.yaml --set service.type=LoadBalancer \
+          --show-only "templates/$1"
+      }
+      mcp_svc service-internal.yaml | grep -q 'type: ClusterIP' || { echo "mocklet-internal must be ClusterIP" >&2; exit 1; }
+      if mcp_svc service.yaml | grep -q 'internal'; then
+        echo "the main Service must not carry the internal port" >&2
+        exit 1
+      fi
+      echo "$mcp_render" | grep -A1 'name: MOCKLET_API_URL' | grep -q 'value: "http://mocklet:8080"' \
+        || { echo "MOCKLET_API_URL must default to the Mocklet Service" >&2; exit 1; }
+      echo "$mcp_render" | grep -A1 'name: MOCKLET_API_HOST' | grep -q 'value: "mocklet.example.com"' \
+        || { echo "MOCKLET_API_HOST must be the domain" >&2; exit 1; }
+      echo "$mcp_render" | grep -A1 'name: MOCKLET_AUTH_INTERNAL_URL' | grep -q 'value: "http://mocklet-internal:8090"' \
+        || { echo "MOCKLET_AUTH_INTERNAL_URL must use mocklet-internal" >&2; exit 1; }
+      echo "$mcp_render" | grep -A1 'name: MCP_ALLOWED_ORIGINS' \
+        | grep -q 'value: "https://claude.ai,https://claude.com,https://chatgpt.com,https://example.com"' \
+        || { echo "MCP_ALLOWED_ORIGINS must keep the defaults" >&2; exit 1; }
+      if echo "$mcp_render" | grep -q 'MCP_ALLOWED_HOSTS'; then
+        echo "MCP_ALLOWED_HOSTS must not be set" >&2
+        exit 1
+      fi
+      [ "$(echo "$mcp_render" | grep -c 'cert-manager.io/cluster-issuer')" = 1 ] \
+        || { echo "cert-manager annotations must stay on the main Ingress" >&2; exit 1; }
+      [ "$(echo "$mcp_render" | grep -c 'ssl-redirect: "true"')" = 2 ] \
+        || { echo "ssl-redirect must be inherited by the MCP Ingress" >&2; exit 1; }
       runner_fail() {
         reason=$1; shift
         if helm template runner charts/mocklet-runner "$@" >/dev/null 2>&1; then
@@ -280,6 +344,21 @@ helm_kind_install:
         export MOCKLET_IMAGE_TAG
       fi
       charts/ci/kind-install.sh
+
+# The same install, then the remote MCP server (charts/ci/kind-install.sh with
+# KIND_MCP=true), with the chart's default images (appVersion and mcp.image.tag).
+# Runs on release tags without blocking the chart package; manual on branches.
+# Set MOCKLET_IMAGE_TAG and MCP_IMAGE_TAG when running it to test other images.
+helm_kind_install_mcp:
+  extends: helm_kind_install
+  variables:
+    KIND_MCP: "true"
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/'
+      allow_failure: true
+    - if: $CI_COMMIT_BRANCH
+      when: manual
+      allow_failure: true
 
 helm_package:
   stage: package

@@ -28,8 +28,26 @@ commands, see the troubleshooting sections in [Docker Compose](compose.md#troubl
 | GitOps (`helm template`) regenerates Secrets on sync | Helm `lookup` needs a live cluster connection. Create the Secret externally and pass `existingSecret` in `values.yaml`. See the [Helm chart README](../charts/mocklet/README.md#supplying-secrets-externally). |
 | Nomad job fails to parse or allocation stays pending | Parse errors check `domain`, `trusted_proxies` and `count > 1` (`redis_addr` + `har_storage = "s3"`). For pending allocations, inspect `nomad alloc status <id>` for a missing host volume, missing Nomad Variable (`Missing: nomad.var.block`) or missing Docker driver. |
 
+## Remote MCP server
+
+See [Remote MCP server](mcp.md) for setup and the checks with `curl`.
+
+| Symptom | Check |
+|---|---|
+| Client says the server has no authentication, or `401` without `resource_metadata` | The proxy sends `/mcp` or `/.well-known/oauth-protected-resource*` to Mocklet instead of the MCP server. Check the [path routes](reverse-proxy.md#remote-mcp-server); in Compose, `MOCKLET_MCP=on` and `--profile mcp`. |
+| `/.well-known/oauth-authorization-server` returns `404` | The OAuth server is off: `MOCKLET_OAUTH=on` (Compose: `MOCKLET_MCP=on`; Helm: `mcp.enabled`; Nomad: `mcp_enabled`) or the server release has no OAuth server. |
+| Metadata shows `http://` or an internal host | Set `OAUTH_ISSUER` and `MCP_PUBLIC_URL` to the public HTTPS URLs, and check that the proxy forwards `X-Forwarded-Proto`. |
+| `invalid_grant` from `/oauth/token` | The code expired (60 seconds) or was used twice, the `redirect_uri` or PKCE verifier does not match, or a refresh token was reused (all tokens of that grant are revoked: connect the client again). Check the server log and `oauth.*` audit events. |
+| Every tool call fails with `401` after sign-in | The MCP server cannot exchange tokens: `MOCKLET_MCP_INTERNAL_TOKEN` must be the same for Mocklet and the MCP server, and `MOCKLET_AUTH_INTERNAL_URL` must reach port `8090` (NetworkPolicy, Nomad client firewall). A `403` in the MCP log means the tokens differ. |
+| Tool calls fail with `404` or connection errors to the API | The MCP server must send `MOCKLET_API_HOST=<domain>`: Mocklet answers the API only for its own domain. It needs an MCP release with `MOCKLET_API_HOST`. Check that `MOCKLET_API_URL` reaches Mocklet's port `8080` (NetworkPolicy, Nomad client firewall). |
+| `413` on upload or on a tool call with `har_content` | The HAR is larger than `MCP_MAX_HAR_BYTES` (5 MiB by default), or the proxy body limit is lower than the file plus a third. |
+| `429` | Rate limit: 20 requests per second per user or 10 uploads per minute. With several MCP replicas, configure Redis so the limit is shared. |
+| Responses arrive only at the end, or calls time out after 60 seconds | The proxy buffers responses or has a short read timeout. Turn buffering off for `/mcp` and raise the timeouts to 300 seconds ([sizing](sizing.md#remote-mcp-server)). |
+| claude.ai or ChatGPT cannot connect, Claude Code can | Their servers connect from the internet: the instance must be reachable from outside and use a certificate from a public CA. A web application firewall or bot protection in front of the domain must not challenge `/mcp`, `/oauth/*` and `/.well-known/*`. |
+
 ## Sharing logs safely
 
 Before posting logs or configuration in an issue or support request, redact all passwords,
-API tokens, `MYSQL_DSN`, `JWT_SECRET`, `MOCKLET_SECRET_KEY`, setup tokens and the
-telemetry `instance_id`.
+API tokens, `MYSQL_DSN`, `JWT_SECRET`, `MOCKLET_SECRET_KEY`, setup tokens, the
+telemetry `instance_id`, `MOCKLET_MCP_INTERNAL_TOKEN`, `MCP_UPLOAD_HMAC_KEY`, OAuth tokens
+and upload links.

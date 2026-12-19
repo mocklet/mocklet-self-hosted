@@ -29,9 +29,20 @@ while IFS= read -r line || [ -n "$line" ]; do
             secret=$(openssl rand -base64 32)
             line=MOCKLET_SECRET_KEY=$secret
             ;;
+        MOCKLET_MCP_INTERNAL_TOKEN=*|MCP_UPLOAD_HMAC_KEY=*)
+            secret=$(openssl rand -hex 32)
+            line=${line%%=*}=$secret
+            ;;
     esac
     printf '%s\n' "$line"
 done < .env > "$tmp"
+# A .env from an older release lacks the MCP keys: add them, so enabling the
+# remote MCP server later needs no extra step.
+for key in MOCKLET_MCP_INTERNAL_TOKEN MCP_UPLOAD_HMAC_KEY; do
+    if ! grep -q "^$key=" "$tmp"; then
+        printf '%s=%s\n' "$key" "$(openssl rand -hex 32)" >> "$tmp"
+    fi
+done
 mv "$tmp" .env
 
 cat <<'STEPS'
@@ -40,4 +51,5 @@ For bundled HTTPS, set CADDY_DNS_TOKEN and run docker compose --profile caddy up
 For a reverse proxy on this host, set MOCKLET_TRUSTED_PROXIES and run docker compose up -d
 Find the first admin token with docker compose logs mocklet | grep -i "setup token"
 Open https://<your-domain>/setup and keep the token private.
+Optional remote MCP server for AI clients: see docs/mcp.md.
 STEPS

@@ -1,0 +1,13 @@
+# CI test values: one MCP replica with filesystem uploads, no Ingress, and an
+# internal API URL.
+domain: mocklet.example.com
+trustedProxies: "10.244.0.0/16"
+
+mysql:
+  host: mysql.mocklet.svc.cluster.local
+  password: "ci-placeholder-mysql-password"
+
+mcp:
+  enabled: true
+  apiUrl: http://mocklet-internal.example.svc:8080
+  allowedOrigins: https://inspector.example.com

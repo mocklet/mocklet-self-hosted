@@ -228,6 +228,121 @@ audit:
   # How long MySQL keeps events, as a Go duration; "0" disables purging. Empty = server default (8760h).
   retention: ""
 
+# OAuth 2.1 authorization server inside Mocklet (MOCKLET_OAUTH), used by AI clients
+# that connect to the remote MCP server. Turned on automatically by mcp.enabled.
+# Needs a server release with the OAuth server. See docs/mcp.md.
+oauth:
+  enabled: false
+  # Public issuer URL (OAUTH_ISSUER). Defaults to https://<domain>.
+  issuer: ""
+  # Internal listener for the MCP token exchange and JWKS (MOCKLET_INTERNAL_ADDR),
+  # on its own ClusterIP Service <fullname>-internal, never on the Ingress.
+  internalPort: 8090
+  signingKey:
+    # Existing Secret with the token signing key (OAUTH_SIGNING_KEY, PEM, EC P-256).
+    # When empty, Mocklet generates a key on first start and keeps it in MySQL,
+    # encrypted with secretKey, so every replica uses the same key.
+    existingSecret: ""
+    key: signingKey
+
+# Remote MCP server for AI clients (Claude, ChatGPT, Claude Code, Codex, Cursor) at
+# https://<domain>/mcp. Off by default. See docs/mcp.md.
+mcp:
+  enabled: false
+  image:
+    repository: mocklet/mcp
+    tag: "1.6.1"
+    pullPolicy: IfNotPresent
+  # More than 1 replica needs uploadStorage=s3 and redis.enabled=true.
+  replicaCount: 1
+  # Public MCP URL (MCP_PUBLIC_URL, the OAuth resource). Defaults to https://<domain>/mcp.
+  publicUrl: ""
+  # Mocklet API URL for the MCP server (MOCKLET_API_URL). Defaults to the Service,
+  # http://<fullname>:<service.port>; the MCP server sends Host: <domain>
+  # (MOCKLET_API_HOST), because Mocklet answers the API only for its own host name.
+  apiUrl: ""
+  # JWKS URL (OAUTH_JWKS_URL). Defaults to Mocklet's internal listener
+  # (http://<fullname>-internal:<oauth.internalPort>/.well-known/jwks.json).
+  jwksUrl: ""
+  # Secret with the token-exchange token and the upload URL signing key. When empty,
+  # the chart creates <fullname>-mcp and keeps its values across upgrades with
+  # lookup. With GitOps (helm template), create the Secret yourself and set this.
+  existingSecret: ""
+  existingSecretKeys:
+    internalToken: internalToken
+    uploadHmacKey: uploadHmacKey
+  # Where uploaded HAR files wait for a tool call: filesystem (emptyDir, one replica)
+  # or s3 (the s3.* connection, key prefix mcp-uploads/; add a lifecycle rule that
+  # deletes those objects after a day).
+  uploadStorage: filesystem
+  # Bucket for uploads when uploadStorage is s3. Defaults to s3.bucket.
+  s3Bucket: ""
+  uploadDirSizeLimit: 1Gi
+  # Largest HAR file in bytes (MCP_MAX_HAR_BYTES). Empty = server default (5 MiB); at most
+  # 100 MiB. Raise mcp.ingress.annotations proxy-body-size with it.
+  maxHarBytes: ""
+  # Extra browser origins allowed to call /mcp, comma-separated. The chart adds them
+  # to the defaults https://claude.ai, https://claude.com and https://chatgpt.com.
+  allowedOrigins: ""
+  extraEnv: []
+  extraEnvFrom: []
+  service:
+    type: ClusterIP
+    annotations: {}
+  ingress:
+    # Keys of ingress.annotations copied to the MCP Ingress. Others (cert-manager,
+    # authentication, rate limits) stay on the main Ingress only.
+    inheritAnnotations:
+      - kubernetes.io/ingress.class
+      - nginx.ingress.kubernetes.io/ssl-redirect
+      - nginx.ingress.kubernetes.io/force-ssl-redirect
+    # Annotations of the MCP Ingress. MCP responses are streams: turn off proxy
+    # buffering and allow long reads. Raise proxy-body-size together with
+    # maxHarBytes: at least maxHarBytes plus a third (inline HAR is base64).
+    annotations:
+      nginx.ingress.kubernetes.io/proxy-buffering: "off"
+      nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
+      nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+      nginx.ingress.kubernetes.io/proxy-send-timeout: "300"
+      nginx.ingress.kubernetes.io/proxy-body-size: "16m"
+  metrics:
+    serviceMonitor:
+      # Scrapes /metrics on the MCP port. Requires the Prometheus Operator CRDs.
+      enabled: false
+      interval: 30s
+      labels: {}
+  podDisruptionBudget:
+    enabled: false
+    minAvailable: 1
+  networkPolicy:
+    # With networkPolicy.egress.enabled: allow TCP 443 (S3 uploads).
+    allowHttpsEgress: true
+    egressExtraRules: []
+  podAnnotations: {}
+  podLabels: {}
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    runAsGroup: 65532
+    fsGroup: 65532
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+  resources: {}
+    # requests:
+    #   cpu: 50m
+    #   memory: 64Mi
+    # limits:
+    #   memory: 256Mi
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
 ingress:
   enabled: false
   className: ""
@@ -304,6 +419,9 @@ networkPolicy:
     # - namespaceSelector:
     #     matchLabels:
     #       kubernetes.io/metadata.name: monitoring
+  # Extra peers allowed to reach the OAuth token-exchange port (oauth.internalPort).
+  # The chart's MCP server is always allowed.
+  internalFrom: []
   egress:
     # Set true to enforce egress rules (DNS, MySQL, optional Redis and extraRules).
     enabled: false

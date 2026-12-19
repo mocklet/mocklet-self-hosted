@@ -14,10 +14,11 @@ files and installation guides in this repository.
 | [`charts/mocklet/`](charts/mocklet/) | Helm chart for Kubernetes | available |
 | [`compose/runner/`](compose/runner/), [`charts/mocklet-runner/`](charts/mocklet-runner/) | Hybrid runner for Mocklet Cloud workspaces (Compose and Helm) | available |
 | [`nomad/`](nomad/) | Nomad job files (Mocklet, example MySQL and Traefik) | available |
+| [`docs/mcp.md`](docs/mcp.md) | Remote MCP server (optional) for Claude, ChatGPT, Claude Code, Codex and Cursor: Compose profile `mcp`, Helm `mcp.enabled`, Nomad `mcp_enabled` | off by default; needs the server release with the OAuth server |
 | [`docs/`](docs/) | Installation, upgrade and operations guides | available |
 
 Releases are tagged `vX.Y.Z`, in step with the server release. The image tag drops the
-`v` (`mocklet/mocklet:1.1.0`); Helm charts are published to
+`v` (`mocklet/mocklet:1.2.0`); Helm charts are published to
 `oci://registry.gitlab.com/keystr0ke/mocklet-self-hosted/charts`.
 
 ## Quick start
@@ -59,6 +60,7 @@ Keep the token and `.env` private.
 - [Troubleshooting](docs/troubleshooting.md)
 - [Move templates from Mocklet Cloud](docs/migrate-from-cloud.md)
 - [Serve Mocklet Cloud mocks inside your network with the hybrid runner](docs/hybrid-runner.md)
+- [Connect AI clients with the remote MCP server (optional)](docs/mcp.md)
 - [Check supported versions](docs/support-policy.md)
 
 ## Licenses

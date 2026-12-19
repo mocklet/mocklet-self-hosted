@@ -3,5 +3,26 @@
 		# For providers with multiple credentials, edit the dns line and pass each variable to Caddy.
 		dns {$CADDY_DNS_PROVIDER} {env.CADDY_DNS_TOKEN}
 	}
-	reverse_proxy mocklet:8080
+
+	# Optional remote MCP server (docs/mcp.md): with MOCKLET_MCP=on, these paths
+	# of the main host go to the mcp service. Mock hosts keep every path.
+	# The OAuth server stays in Mocklet: /oauth/*,
+	# /.well-known/oauth-authorization-server and /.well-known/jwks.json fall
+	# through to the last handle below.
+	@mcp {
+		host {$MOCKLET_DOMAIN}
+		path /mcp /mcp/* /uploads/* /downloads/* /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/*
+		expression `{env.MOCKLET_MCP} == "on"`
+	}
+	handle @mcp {
+		reverse_proxy mcp:8087 {
+			header_up X-Real-IP {client_ip}
+			# Stream MCP responses (SSE) without buffering.
+			flush_interval -1
+		}
+	}
+
+	handle {
+		reverse_proxy mocklet:8080
+	}
 }

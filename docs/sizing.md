@@ -13,6 +13,7 @@ For a single-replica installation running `mocklet-server serve --role=all`:
 | MySQL 8.4 | 1 vCPU, 1–2 GiB RAM | Give MySQL fast local or SSD-backed storage and room for database growth and binary logs. |
 | HAR storage (`/data` or S3) | 5 GiB+ starting volume | Single HAR uploads can be up to 110 MiB; see [HAR storage](storage.md#sizing-the-volume). |
 | Redis 7+ (optional) | 256–512 MiB RAM | Not needed for a single replica; required when running 2+ replicas. |
+| MCP server (optional) | 0.2 vCPU, 128–256 MiB RAM | Stateless; uploads in memory or `emptyDir` add up to `MCP_MAX_HAR_BYTES` per pending upload. See [Remote MCP server](mcp.md). |
 
 Per install method:
 
@@ -97,3 +98,20 @@ Large HAR uploads and mock creation requests can take longer than the 10-second 
 `HTTP_SERVER_WRITE_TIMEOUT` (for example to `60s`) and ensure your reverse proxy's read
 and upstream timeouts are at least as high (the Nomad Traefik example uses
 `respondingTimeouts.readTimeout=120s`).
+
+## Remote MCP server
+
+The [remote MCP server](mcp.md) is stateless and light: start with `cpu = 200`,
+`memory = 256` in Nomad (the job defaults), Helm `mcp.resources` requests of `50m` CPU and
+`64Mi` memory with a `256Mi` limit, and no change in Compose. Add replicas for
+availability, not load; more than one needs Redis and S3 uploads.
+
+Tool calls take up to 55 seconds and responses can be event streams, so the proxy in
+front of `/mcp` needs:
+
+- read and send timeouts of at least **300 seconds** (ingress-nginx:
+  `proxy-read-timeout`/`proxy-send-timeout: "300"`, set by the chart's
+  `mcp.ingress.annotations`);
+- response buffering off (`proxy-buffering: "off"` in ingress-nginx, `proxy_buffering off`
+  in nginx; Caddy and Traefik stream by default);
+- a body limit above `MCP_MAX_HAR_BYTES` plus a third for base64 (`16m` for the default).

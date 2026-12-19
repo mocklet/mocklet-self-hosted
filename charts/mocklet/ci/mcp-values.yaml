@@ -1,0 +1,72 @@
+# CI test values: remote MCP server with the OAuth server, Ingress paths with
+# nginx annotations, Redis, S3 uploads in a separate bucket, two MCP replicas,
+# PodDisruptionBudget, ServiceMonitor and NetworkPolicy.
+replicaCount: 2
+
+domain: mocklet.example.com
+trustedProxies: "10.244.0.0/16"
+
+mysql:
+  host: mysql.mocklet.svc.cluster.local
+  password: "ci-placeholder-mysql-password"
+
+redis:
+  enabled: true
+  addr: redis-master.cache.svc.cluster.local:6379
+
+persistence:
+  enabled: false
+
+s3:
+  enabled: true
+  endpoint: https://s3.example.com
+  bucket: mocklet-har
+  region: us-east-1
+  accessKeyId: "ci-placeholder-access-key"
+  secretAccessKey: "ci-placeholder-secret-key"
+
+oauth:
+  signingKey:
+    existingSecret: mocklet-oauth-signing-key
+
+mcp:
+  enabled: true
+  replicaCount: 2
+  uploadStorage: s3
+  s3Bucket: mocklet-mcp-uploads
+  maxHarBytes: 10485760
+  podDisruptionBudget:
+    enabled: true
+  metrics:
+    serviceMonitor:
+      enabled: true
+      labels:
+        release: prometheus
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "110m"
+  tls:
+    enabled: true
+    secretName: mocklet-wildcard-tls
+
+networkPolicy:
+  enabled: true
+  ingressFrom:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: ingress-nginx
+  egress:
+    enabled: true
+    extraRules:
+      - ports:
+          - protocol: TCP
+            port: 443

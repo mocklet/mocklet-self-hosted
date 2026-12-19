@@ -58,7 +58,7 @@ docker run -d --name mocklet-runner --restart unless-stopped -p 8081:8081 \
   -e MOCKLET_RUNNER_TOKEN=mrt_... \
   -e MOCKLET_RUNNER_PATH_ROUTING=on \
   -v mocklet-runner:/data \
-  mocklet/mocklet:1.1.0 serve --role=runtime
+  mocklet/mocklet:1.2.0 serve --role=runtime
 ```
 
 To keep the token out of `docker inspect` and your shell history, mount it as
@@ -88,7 +88,7 @@ runner with the token in a Secret:
 
 ```sh
 kubectl -n mocks create secret generic mocklet-runner-token --from-literal=token=mrt_...
-helm install mocklet-runner oci://registry.gitlab.com/keystr0ke/mocklet-self-hosted/charts/mocklet-runner --version 1.1.0 -n mocks \
+helm install mocklet-runner oci://registry.gitlab.com/keystr0ke/mocklet-self-hosted/charts/mocklet-runner --version 1.2.0 -n mocks \
   --set runner.existingSecret=mocklet-runner-token
 ```
 

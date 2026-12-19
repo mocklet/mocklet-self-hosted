@@ -12,7 +12,7 @@ The chart is published as an OCI artifact with each release; its version and `ap
 
 ```sh
 helm install mocklet oci://registry.gitlab.com/keystr0ke/mocklet-self-hosted/charts/mocklet \
-  --version 1.1.0 \
+  --version 1.2.0 \
   --namespace mocklet --create-namespace \
   --timeout 15m \
   -f my-values.yaml
@@ -198,7 +198,9 @@ kubectl -n mocklet create secret generic mocklet-secrets \
   --from-literal=mysqlPassword="<mysql-password>"
 ```
 
-Then set `existingSecret: mocklet-secrets` in `my-values.yaml`.
+Then set `existingSecret: mocklet-secrets` in `my-values.yaml`. With the
+[remote MCP server](#remote-mcp-server), do the same for its Secret (keys `internalToken`
+and `uploadHmacKey`, each from `openssl rand -hex 32`) and set `mcp.existingSecret`.
 
 When `existingSecret` is omitted, the chart generates `jwtSecret` and `secretKey` on
 install and uses Helm `lookup` to keep them stable across upgrades. Back up the
@@ -323,6 +325,58 @@ s3:
 podDisruptionBudget:
   enabled: true
   minAvailable: 1
+```
+
+## Remote MCP server
+
+Set `mcp.enabled: true` to run the optional [remote MCP server](../../docs/mcp.md) for AI
+clients at `https://<domain>/mcp`. It needs a server release with the OAuth server and
+turns that server on as well (`MOCKLET_OAUTH=on`; `oauth.enabled: true` does it alone).
+
+The chart then adds:
+
+- the `<release>-mcp` Deployment and Service (port `8087`) and the Secret
+  `<release>-mcp` with the token-exchange token and the upload signing key (kept across
+  upgrades with `lookup`; for GitOps, create it yourself and set `mcp.existingSecret`);
+- the port `internal` (`oauth.internalPort`, `8090`) on the Mocklet pods, for the token
+  exchange and the JWKS, behind its own `ClusterIP` Service `<release>-internal` (whatever
+  `service.type` is). It is never added to an Ingress;
+- with `ingress.enabled`, a second Ingress `<release>-mcp` for `/mcp`, `/uploads`,
+  `/downloads` and `/.well-known/oauth-protected-resource` on `<domain>`. It carries
+  `mcp.ingress.annotations`, which turn off ingress-nginx buffering and allow 300-second
+  reads, plus only the `ingress.annotations` keys listed in
+  `mcp.ingress.inheritAnnotations` (ingress class and TLS redirects), so cert-manager and
+  authentication annotations are not duplicated. The OAuth paths stay on the main Ingress;
+- with `networkPolicy.enabled`, a NetworkPolicy for the MCP pods (port `8087` from
+  `networkPolicy.ingressFrom`; with egress rules: DNS, the Mocklet pods, Redis and TCP
+  443 for S3), and the internal port of the Mocklet pods open only to the MCP pods;
+- optionally a PodDisruptionBudget (`mcp.podDisruptionBudget`, with 2+ replicas) and a
+  ServiceMonitor (`mcp.metrics.serviceMonitor`).
+
+The MCP pods call the API directly at `http://<release>:<service.port>` and send
+`<domain>` as the `Host` header (`MOCKLET_API_HOST`), because Mocklet answers the API only
+for its own host name; `mcp.apiUrl` overrides the URL. Mocklet then sees the MCP pods as
+the clients' peers: include the MCP pods (usually the same pod CIDR as the Ingress
+controller) in `trustedProxies` so that rate limits and the audit log keep the AI
+client's address. More than one MCP replica needs `mcp.uploadStorage: s3` and
+`redis.enabled: true`.
+
+With GitOps (`helm template`, Argo CD, Flux), create the MCP Secret yourself and set
+`mcp.existingSecret`: `lookup` does not work without a live cluster, so the generated
+Secret would change on every sync and break signed upload links and the token
+exchange. See [Supplying secrets externally](#supplying-secrets-externally).
+
+`mcp.ingress.annotations` sets `proxy-body-size: 16m`. When you raise `mcp.maxHarBytes`,
+raise `proxy-body-size` with it, to at least `maxHarBytes` plus a third (inline HAR content
+is base64-encoded).
+
+```yaml
+mcp:
+  enabled: true
+  # For 2+ replicas:
+  # replicaCount: 2
+  # uploadStorage: s3          # uses the s3.* connection
+  # s3Bucket: mocklet-mcp-uploads
 ```
 
 ## Monitoring
@@ -456,4 +510,43 @@ dump and HAR backup, and deploy the previous release tag.
 | `networkPolicy.egress.mysqlTo` | list | `[]` | Optional destination selectors for MySQL egress. |
 | `networkPolicy.egress.redisPort` | int | `6379` | Redis TCP port for egress when `redis.enabled` is `true`. |
 | `networkPolicy.egress.redisTo` | list | `[]` | Optional destination selectors for Redis egress. |
-| `networkPolicy.egress.extraRules` | list | `[]` | Additional egress rules (for example HTTPS 443 for S3/OAuth/telemetry or SMTP 587). |
+| `networkPolicy.egress.extraRules` | list | `[]` | Additional egress rules (for example HTTPS 443 for S3/OAuth/telemetry or SMTP 587). With the OAuth server, allow HTTPS 443 for client metadata documents (CIMD). |
+| `networkPolicy.internalFrom` | list | `[]` | Extra peers allowed to reach `oauth.internalPort` (the chart's MCP pods are always allowed). |
+| `oauth.enabled` | bool | `false` | Turn on the OAuth 2.1 server in Mocklet (`MOCKLET_OAUTH=on`). Implied by `mcp.enabled`. |
+| `oauth.issuer` | string | `""` | Public issuer (`OAUTH_ISSUER`; defaults to `https://<domain>`). |
+| `oauth.internalPort` | int | `8090` | Token-exchange and JWKS listener (`MOCKLET_INTERNAL_ADDR`) on the pods and the `ClusterIP` Service `<release>-internal`, never on the Ingress. |
+| `oauth.signingKey.existingSecret` | string | `""` | Secret with the signing key (`OAUTH_SIGNING_KEY`, PEM, EC P-256). Empty: Mocklet generates one and keeps it in MySQL, encrypted with `secretKey`. |
+| `oauth.signingKey.key` | string | `"signingKey"` | Key name in `oauth.signingKey.existingSecret`. |
+| `mcp.enabled` | bool | `false` | Run the remote MCP server and turn on the OAuth server. |
+| `mcp.image.repository` | string | `"mocklet/mcp"` | MCP server image. |
+| `mcp.image.tag` | string | `"1.6.1"` | MCP server image tag. |
+| `mcp.image.pullPolicy` | string | `"IfNotPresent"` | Image pull policy. |
+| `mcp.replicaCount` | int | `1` | MCP replicas (`>1` requires `mcp.uploadStorage: s3` and `redis.enabled`). |
+| `mcp.publicUrl` | string | `""` | Public MCP URL (`MCP_PUBLIC_URL`, also `MCP_RESOURCE_URL` of Mocklet; defaults to `https://<domain>/mcp`). |
+| `mcp.apiUrl` | string | `""` | API URL for the MCP server (`MOCKLET_API_URL`; defaults to the Mocklet Service, `http://<fullname>:<service.port>`, called with `Host: <domain>`). |
+| `mcp.jwksUrl` | string | `""` | JWKS URL (`OAUTH_JWKS_URL`; defaults to Mocklet's internal listener, `http://<fullname>-internal:8090/.well-known/jwks.json`). |
+| `mcp.existingSecret` | string | `""` | Secret with `internalToken` and `uploadHmacKey` (generated as `<release>-mcp` with `lookup` when empty). Recommended for GitOps. |
+| `mcp.existingSecretKeys` | object | `{internalToken, uploadHmacKey}` | Key names in `mcp.existingSecret`. |
+| `mcp.uploadStorage` | string | `"filesystem"` | `filesystem` (`emptyDir`, one replica) or `s3` (the `s3.*` connection). |
+| `mcp.s3Bucket` | string | `""` | Upload bucket for `s3` (defaults to `s3.bucket`). Uploads use the prefix `mcp-uploads/`; add a lifecycle rule that deletes them after a day. |
+| `mcp.uploadDirSizeLimit` | string | `"1Gi"` | Size limit of the upload `emptyDir`. |
+| `mcp.maxHarBytes` | int/string | `""` | `MCP_MAX_HAR_BYTES` (server default 5 MiB, at most 100 MiB). Raise `proxy-body-size` in `mcp.ingress.annotations` with it (at least a third above). |
+| `mcp.allowedOrigins` | string | `""` | Extra browser origins for `/mcp`, comma-separated. Added to the defaults `https://claude.ai`, `https://claude.com`, `https://chatgpt.com` in `MCP_ALLOWED_ORIGINS`. |
+| `mcp.extraEnv` | list | `[]` | Additional environment variables of the MCP container. |
+| `mcp.extraEnvFrom` | list | `[]` | Additional `envFrom` sources of the MCP container. |
+| `mcp.service.type` | string | `"ClusterIP"` | MCP Service type. |
+| `mcp.service.annotations` | object | `{}` | Annotations on the MCP Service. |
+| `mcp.ingress.inheritAnnotations` | list | ingress class, `ssl-redirect`, `force-ssl-redirect` | Keys of `ingress.annotations` copied to the MCP Ingress. |
+| `mcp.ingress.annotations` | object | ingress-nginx: buffering off, 300 s timeouts, `proxy-body-size: 16m` | Annotations of the MCP Ingress (they win over inherited keys). |
+| `mcp.metrics.serviceMonitor.enabled` | bool | `false` | ServiceMonitor for `/metrics` on the MCP port. |
+| `mcp.metrics.serviceMonitor.interval` | string | `30s` | Scrape interval. |
+| `mcp.metrics.serviceMonitor.labels` | object | `{}` | Extra labels of the ServiceMonitor. |
+| `mcp.podDisruptionBudget.enabled` | bool | `false` | PDB for the MCP pods (skipped with one replica). |
+| `mcp.podDisruptionBudget.minAvailable` | int/string | `1` | Minimum available MCP pods. |
+| `mcp.networkPolicy.allowHttpsEgress` | bool | `true` | With `networkPolicy.egress.enabled`, allow TCP 443 from the MCP pods (S3). |
+| `mcp.networkPolicy.egressExtraRules` | list | `[]` | Additional egress rules of the MCP pods. |
+| `mcp.podAnnotations`, `mcp.podLabels` | object | `{}` | Annotations and labels on MCP pods. |
+| `mcp.podSecurityContext` | object | non-root uid/gid/fsGroup `65532`, `RuntimeDefault` seccomp | Pod security context of the MCP pods. |
+| `mcp.securityContext` | object | `readOnlyRootFilesystem: true`, drop `ALL`, no priv escalation | Container security context of the MCP container. |
+| `mcp.resources` | object | `{}` | Requests and limits (for example `50m`/`64Mi`, limit `256Mi`). |
+| `mcp.nodeSelector`, `mcp.tolerations`, `mcp.affinity` | | `{}`, `[]`, `{}` | Scheduling of the MCP pods. |
