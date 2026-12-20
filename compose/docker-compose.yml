@@ -33,7 +33,7 @@ services:
 
   mocklet:
     <<: *service
-    image: ${MOCKLET_IMAGE:-mocklet/mocklet}:${MOCKLET_VERSION:-1.2.0}
+    image: ${MOCKLET_IMAGE:-mocklet/mocklet}:${MOCKLET_VERSION:-1.2.1}
     command: ["serve", "--role=all"]
     depends_on:
       mysql:
@@ -125,7 +125,7 @@ services:
   mcp:
     <<: *service
     profiles: [mcp]
-    image: ${MCP_IMAGE:-mocklet/mcp}:${MCP_VERSION:-1.6.1}
+    image: ${MCP_IMAGE:-mocklet/mcp}:${MCP_VERSION:-1.9.2}
     command: ["--transport", "http"]
     depends_on:
       mocklet:
