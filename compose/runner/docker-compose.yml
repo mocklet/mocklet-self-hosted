@@ -5,7 +5,7 @@ name: mocklet-runner
 
 services:
   runner:
-    image: ${MOCKLET_IMAGE:-mocklet/mocklet}:${MOCKLET_VERSION:-1.2.1}
+    image: ${MOCKLET_IMAGE:-mocklet/mocklet}:${MOCKLET_VERSION:-1.2.2}
     command: ["serve", "--role=runtime"]
     restart: unless-stopped
     logging:

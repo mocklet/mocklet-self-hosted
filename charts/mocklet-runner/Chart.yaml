@@ -2,8 +2,8 @@ apiVersion: v2
 name: mocklet-runner
 description: Mocklet hybrid runner - serves a Mocklet Cloud workspace's mocks inside your network
 type: application
-version: 1.2.1
-appVersion: "1.2.1"
+version: 1.2.2
+appVersion: "1.2.2"
 kubeVersion: ">=1.26.0-0"
 home: https://mocklet.io
 sources:
@@ -25,7 +25,7 @@ annotations:
   artifacthub.io/category: integration-delivery
   artifacthub.io/images: |
     - name: mocklet
-      image: docker.io/mocklet/mocklet:1.2.1
+      image: docker.io/mocklet/mocklet:1.2.2
   artifacthub.io/links: |
     - name: Documentation
       url: https://docs.mocklet.io/self-hosting/
