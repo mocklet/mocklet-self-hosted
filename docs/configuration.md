@@ -20,7 +20,7 @@ The server image is `mocklet/mocklet` on Docker Hub (mirror: `ghcr.io/mocklet/mo
 | Variable | Compose value or default | Purpose |
 |---|---|---|
 | `MOCKLET_IMAGE` | `mocklet/mocklet` | Repository without tag: `mocklet/mocklet`, the mirror `ghcr.io/mocklet/mocklet`, or your own mirror. |
-| `MOCKLET_VERSION` | `1.3.0` | Release tag, without the `v`. Pin it for repeatable upgrades. |
+| `MOCKLET_VERSION` | `1.4.0` | Release tag, without the `v`. Pin it for repeatable upgrades. |
 | `MOCKLET_DOMAIN` | Required | Public web and API hostname, such as `mocklet.example.com`. |
 | `MOCKLET_MOCK_DOMAIN` | `MOCKLET_DOMAIN` | Suffix for mock hosts, without `*.`. |
 | `APP_PUBLIC_URL` | `https://<domain>` | Public web origin for links and Google sign-in. |
@@ -41,6 +41,9 @@ The server image is `mocklet/mocklet` on Docker Hub (mirror: `ghcr.io/mocklet/mo
 | `HAR_STORAGE` | Auto (`filesystem` via `/data`) | Template HAR backend: `filesystem`, `s3` or `none`. Set `s3` (with `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`) for multi-replica Kubernetes deployments without a `ReadWriteMany` volume. |
 | `MOCKLET_AUTO_MIGRATE` | `true` in Compose (`false` in Helm when the migration Job is enabled) | Run embedded MySQL migrations at startup (`true`/`false`). |
 | `MOCKLET_LEADER_ELECTION` | `true` | Coordinate background workers across replicas via MySQL `GET_LOCK` (per MySQL server instance, not shared across Galera/multi-primary clusters). |
+| `TEMPLATE_SHARE_MAX_ACTIVE_MOCKS` | `20` | Mocks that one [share link](security.md#access-control) can have running at one time. |
+| `TEMPLATE_SHARE_IP_RATE_LIMITER_MAX_REQUESTS`, `TEMPLATE_SHARE_IP_RATE_LIMITER_PERIOD` | `20`, `1h` | Mocks that one IP address can start through share links in the period, per replica. |
+| `GOMEMLIMIT` | Unset | Soft memory limit of the server process, for example `3200MiB`. See [Memory for large recordings](sizing.md#memory-for-large-recordings). |
 | `MODE` | Fixed at `Prod` | Production mode. |
 | `MOCKLET_DISTRIBUTION` | Fixed at `compose` (or `helm` in the Helm chart) | Install method for update checks and telemetry. |
 
@@ -140,7 +143,7 @@ MCP server (`mcp` service):
 
 | Variable | Compose value or default | Purpose |
 |---|---|---|
-| `MCP_IMAGE`, `MCP_VERSION` | `mocklet/mcp`, `1.14.0` | Image repository without a tag, and its release tag. |
+| `MCP_IMAGE`, `MCP_VERSION` | `mocklet/mcp`, `1.18.0` | Image repository without a tag, and its release tag. |
 | `MCP_PUBLIC_URL` | `https://<domain>/mcp` | Public MCP URL given to AI clients. |
 | `MCP_LISTEN` | Fixed at `:8087` | Listener inside the container. |
 | `MOCKLET_API_URL` | `http://mocklet-api:8080` in Compose, `http://<release>:8080` in Helm, the first Mocklet address in Nomad | Mocklet API, called directly. |

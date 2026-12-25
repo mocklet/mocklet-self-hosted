@@ -251,7 +251,7 @@ mcp:
   enabled: false
   image:
     repository: mocklet/mcp
-    tag: "1.14.0"
+    tag: "1.18.0"
     pullPolicy: IfNotPresent
   # More than 1 replica needs uploadStorage=s3 and redis.enabled=true.
   replicaCount: 1
