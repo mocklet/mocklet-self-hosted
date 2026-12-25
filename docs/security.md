@@ -78,10 +78,14 @@ Use this checklist before exposing a self-hosted Mocklet installation to users.
 - **Restrict registration**: set `SIGNUP_ENABLED=false` if only invited users should have
   accounts, and set `ALLOWED_EMAIL_DOMAINS` to your organization's email domains (applies
   to both email/password sign-up and Google OAuth). See [Sign-in and access control](sign-in.md).
-- **Know what share links do**: anyone who may edit a template can create a link with which people
-  start their own temporary mock of it without an account. A link shows the recorded responses of
-  the shared revision to everyone who has it. Links expire and can be revoked. One link has at
-  most 20 mocks running, and one IP address can start 20 mocks per hour; change the limits with
+- **Know what share links do**: the owner of a personal template, and the owners and editors of a
+  workspace, can create a link with which people start their own temporary mock of the template
+  without an account. Everyone who has the link can read the recorded requests and responses of the
+  shared revision, including any tokens, cookies or personal data in them. Links last 30 days by
+  default and 90 at most. An expired link starts no new mocks; revoking a link also stops the
+  mocks that it started.
+- **Check the limits of share links**: one link has at most 20 mocks running. One IP address can start
+  20 mocks at once and then one more every 3 minutes, counted by each replica on its own. Change this with
   `TEMPLATE_SHARE_*` in [Configuration](configuration.md#server-and-database). The limit per IP
   address needs a correct `MOCKLET_TRUSTED_PROXIES`.
 - **Use a least-privilege MySQL user**: do not connect Mocklet as MySQL `root`. Create a

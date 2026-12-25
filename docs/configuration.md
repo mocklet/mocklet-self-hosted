@@ -42,8 +42,8 @@ The server image is `mocklet/mocklet` on Docker Hub (mirror: `ghcr.io/mocklet/mo
 | `MOCKLET_AUTO_MIGRATE` | `true` in Compose (`false` in Helm when the migration Job is enabled) | Run embedded MySQL migrations at startup (`true`/`false`). |
 | `MOCKLET_LEADER_ELECTION` | `true` | Coordinate background workers across replicas via MySQL `GET_LOCK` (per MySQL server instance, not shared across Galera/multi-primary clusters). |
 | `TEMPLATE_SHARE_MAX_ACTIVE_MOCKS` | `20` | Mocks that one [share link](security.md#access-control) can have running at one time. |
-| `TEMPLATE_SHARE_IP_RATE_LIMITER_MAX_REQUESTS`, `TEMPLATE_SHARE_IP_RATE_LIMITER_PERIOD` | `20`, `1h` | Mocks that one IP address can start through share links in the period. |
-| `GOMEMLIMIT` | Unset | Soft memory limit of the server process, for example `2400MiB`. See [Memory for large recordings](sizing.md#memory-for-large-recordings). |
+| `TEMPLATE_SHARE_IP_RATE_LIMITER_MAX_REQUESTS`, `TEMPLATE_SHARE_IP_RATE_LIMITER_PERIOD` | `20`, `1h` | Mocks that one IP address can start through share links in the period, per replica. |
+| `GOMEMLIMIT` | Unset | Soft memory limit of the server process, for example `3200MiB`. See [Memory for large recordings](sizing.md#memory-for-large-recordings). |
 | `MODE` | Fixed at `Prod` | Production mode. |
 | `MOCKLET_DISTRIBUTION` | Fixed at `compose` (or `helm` in the Helm chart) | Install method for update checks and telemetry. |
 

@@ -33,16 +33,17 @@ Mocklet limits how much memory and temporary disk space uploads, exports and req
 at one time. Requests above the limits wait for a short time and then get `429` with `Retry-After`;
 a single document that is too complex gets `413`.
 
-The limits are fixed: they suit a process with about 3 GiB of memory and do not shrink with the
-memory limit of the container. The starting points above are enough for ordinary recordings of a few
+The limits are fixed: together they suit a server (`--role=all`) with about 4 GiB of memory, and they do not
+shrink with the memory limit of the container. The starting points above are enough for ordinary recordings of a few
 MiB. If people upload recordings of tens of MiB, or several at one time:
 
-- give Mocklet 3 GiB of memory, and set `GOMEMLIMIT` to about 80–85% of that (for example `2400MiB`), so
+- give Mocklet 4 GiB of memory, and set `GOMEMLIMIT` to about 80% of that (for example `3200MiB`), so
   that memory is reclaimed before the container reaches its limit. Set it in `.env` for Compose, in `extraEnv` for
   Helm and in `env` for Nomad;
 - leave up to 4 GiB of free space for temporary files in `/tmp` of the container (an `emptyDir` in the Helm chart).
 
-A [hybrid runner](hybrid-runner.md) receives no uploads: 512 MiB is enough, with `GOMEMLIMIT=400MiB`.
+A [hybrid runner](hybrid-runner.md) receives no uploads, but keeps all mocks of its workspace in memory,
+with their recorded responses. Start with 512 MiB for a small workspace, and add the size of its recordings.
 
 ## When to scale out
 
