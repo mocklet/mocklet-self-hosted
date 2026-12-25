@@ -113,19 +113,19 @@ Use this checklist before exposing a self-hosted Mocklet installation to users.
   public key [`cosign.pub`](../cosign.pub) from this repository:
 
   ```sh
-  cosign verify --key cosign.pub mocklet/mocklet:1.4.0
+  cosign verify --key cosign.pub mocklet/mocklet:1.5.0
   ```
 
   The GHCR mirror is signed with the same key:
 
   ```sh
-  cosign verify --key cosign.pub ghcr.io/mocklet/mocklet:1.4.0
+  cosign verify --key cosign.pub ghcr.io/mocklet/mocklet:1.5.0
   ```
 
   Pin the verified digest (`mocklet/mocklet@sha256:...`) if your platform supports it.
   Kubernetes admission controllers such as Kyverno or the Sigstore policy-controller
   can enforce the same key.
-- **Pin image tags**: set an explicit release tag such as `1.4.0` (`MOCKLET_VERSION` in Compose,
+- **Pin image tags**: set an explicit release tag such as `1.5.0` (`MOCKLET_VERSION` in Compose,
   `image.tag` in Helm, `image` in Nomad) instead of `latest`, and keep your deployment
   files on the matching release.
 - **Back up before upgrading**: migrations are backward compatible within a release line
