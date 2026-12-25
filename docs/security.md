@@ -78,6 +78,12 @@ Use this checklist before exposing a self-hosted Mocklet installation to users.
 - **Restrict registration**: set `SIGNUP_ENABLED=false` if only invited users should have
   accounts, and set `ALLOWED_EMAIL_DOMAINS` to your organization's email domains (applies
   to both email/password sign-up and Google OAuth). See [Sign-in and access control](sign-in.md).
+- **Know what share links do**: anyone who may edit a template can create a link with which people
+  start their own temporary mock of it without an account. A link shows the recorded responses of
+  the shared revision to everyone who has it. Links expire and can be revoked. One link has at
+  most 20 mocks running, and one IP address can start 20 mocks per hour; change the limits with
+  `TEMPLATE_SHARE_*` in [Configuration](configuration.md#server-and-database). The limit per IP
+  address needs a correct `MOCKLET_TRUSTED_PROXIES`.
 - **Use a least-privilege MySQL user**: do not connect Mocklet as MySQL `root`. Create a
   dedicated user granted privileges only on the `mocklet` database. To separate schema
   changes from runtime queries, point `MYSQL_DSN` at a DML-only user and pass a separate
@@ -103,19 +109,19 @@ Use this checklist before exposing a self-hosted Mocklet installation to users.
   public key [`cosign.pub`](../cosign.pub) from this repository:
 
   ```sh
-  cosign verify --key cosign.pub mocklet/mocklet:1.3.0
+  cosign verify --key cosign.pub mocklet/mocklet:1.4.0
   ```
 
   The GHCR mirror is signed with the same key:
 
   ```sh
-  cosign verify --key cosign.pub ghcr.io/mocklet/mocklet:1.3.0
+  cosign verify --key cosign.pub ghcr.io/mocklet/mocklet:1.4.0
   ```
 
   Pin the verified digest (`mocklet/mocklet@sha256:...`) if your platform supports it.
   Kubernetes admission controllers such as Kyverno or the Sigstore policy-controller
   can enforce the same key.
-- **Pin image tags**: set an explicit release tag such as `1.3.0` (`MOCKLET_VERSION` in Compose,
+- **Pin image tags**: set an explicit release tag such as `1.4.0` (`MOCKLET_VERSION` in Compose,
   `image.tag` in Helm, `image` in Nomad) instead of `latest`, and keep your deployment
   files on the matching release.
 - **Back up before upgrading**: migrations are backward compatible within a release line

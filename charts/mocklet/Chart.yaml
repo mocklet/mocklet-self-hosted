@@ -2,8 +2,8 @@ apiVersion: v2
 name: mocklet
 description: Self-hosted Mocklet server (HAR-based API mocking service)
 type: application
-version: 1.3.0
-appVersion: "1.3.0"
+version: 1.4.0
+appVersion: "1.4.0"
 kubeVersion: ">=1.26.0-0"
 home: https://mocklet.io
 sources:
@@ -26,7 +26,7 @@ annotations:
   artifacthub.io/category: integration-delivery
   artifacthub.io/images: |
     - name: mocklet
-      image: docker.io/mocklet/mocklet:1.3.0
+      image: docker.io/mocklet/mocklet:1.4.0
   artifacthub.io/links: |
     - name: Documentation
       url: https://docs.mocklet.io/self-hosting/

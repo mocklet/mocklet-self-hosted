@@ -4,7 +4,7 @@
 # (see nomad/scripts/init-variables.sh).
 
 # Pin the release tag (without the v) that matches these job files.
-image = "mocklet/mocklet:1.3.0"
+image = "mocklet/mocklet:1.4.0"
 
 domain = "mocklet.example.com"
 # mock_domain = "mocks.example.com"   # defaults to domain
@@ -50,7 +50,7 @@ memory = 512
 # Variable (init-variables.sh creates them; --add-mcp adds them to an existing one).
 # See docs/mcp.md.
 mcp_enabled = false
-# mcp_image          = "mocklet/mcp:1.14.0"
+# mcp_image          = "mocklet/mcp:1.18.0"
 # mcp_count          = 1                 # more than 1 needs redis_addr and S3 uploads
 # mcp_upload_storage = "filesystem"      # or "s3" (S3_* items in the Nomad Variable)
 # mcp_s3_bucket      = "mocklet-mcp-uploads"

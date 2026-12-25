@@ -27,6 +27,23 @@ Per install method:
   (MB), and `nomad/mysql.nomad.hcl` defaults to `memory = 1024` (MB). Raise `cpu` and
   `memory` in `mocklet.vars.hcl` toward 1 vCPU and 1 GiB RAM as traffic grows.
 
+## Memory for large recordings
+
+Mocklet limits how much memory and temporary disk space uploads, exports and request bodies take
+at one time. Requests above the limits wait for a short time and then get `429` with `Retry-After`;
+a single document that is too complex gets `413`.
+
+The limits are fixed: they suit a process with about 3 GiB of memory and do not shrink with the
+memory limit of the container. The starting points above are enough for ordinary recordings of a few
+MiB. If people upload recordings of tens of MiB, or several at one time:
+
+- give Mocklet 3 GiB of memory, and set `GOMEMLIMIT` to about 80–85% of that (for example `2400MiB`), so
+  that memory is reclaimed before the container reaches its limit. Set it in `.env` for Compose, in `extraEnv` for
+  Helm and in `env` for Nomad;
+- leave up to 4 GiB of free space for temporary files in `/tmp` of the container (an `emptyDir` in the Helm chart).
+
+A [hybrid runner](hybrid-runner.md) receives no uploads: 512 MiB is enough, with `GOMEMLIMIT=400MiB`.
+
 ## When to scale out
 
 A single replica with `MOCKLET_REDIS=off` and local disk `/data` is enough for small
