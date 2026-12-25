@@ -39,7 +39,7 @@ MiB. If people upload recordings of tens of MiB, or several at one time:
 
 - give Mocklet 4 GiB of memory, and set `GOMEMLIMIT` to about 80% of that (for example `3200MiB`), so
   that memory is reclaimed before the container reaches its limit. Set it in `.env` for Compose, in `extraEnv` for
-  Helm and in `env` for Nomad;
+  Helm and in `env` for Nomad. A VM for the whole Compose stack then needs 6–8 GiB;
 - leave up to 4 GiB of free space for temporary files in `/tmp` of the container (an `emptyDir` in the Helm chart).
 
 A [hybrid runner](hybrid-runner.md) receives no uploads, but keeps all mocks of its workspace in memory,

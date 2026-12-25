@@ -82,7 +82,7 @@ Use this checklist before exposing a self-hosted Mocklet installation to users.
   workspace, can create a link with which people start their own temporary mock of the template
   without an account. Everyone who has the link can read the recorded requests and responses of the
   shared revision, including any tokens, cookies or personal data in them. Links last 30 days by
-  default and 90 at most. An expired link starts no new mocks; revoking a link also stops the
+  default, and can be extended to at most 90 days from the change. An expired link starts no new mocks; revoking a link also stops the
   mocks that it started.
 - **Check the limits of share links**: one link has at most 20 mocks running. One IP address can start
   20 mocks at once and then one more every 3 minutes, counted by each replica on its own. Change this with
