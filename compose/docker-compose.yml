@@ -33,7 +33,7 @@ services:
 
   mocklet:
     <<: *service
-    image: ${MOCKLET_IMAGE:-mocklet/mocklet}:${MOCKLET_VERSION:-1.5.0}
+    image: ${MOCKLET_IMAGE:-mocklet/mocklet}:${MOCKLET_VERSION:-1.5.1}
     command: ["serve", "--role=all"]
     depends_on:
       mysql:

@@ -20,7 +20,7 @@ The server image is `mocklet/mocklet` on Docker Hub (mirror: `ghcr.io/mocklet/mo
 | Variable | Compose value or default | Purpose |
 |---|---|---|
 | `MOCKLET_IMAGE` | `mocklet/mocklet` | Repository without tag: `mocklet/mocklet`, the mirror `ghcr.io/mocklet/mocklet`, or your own mirror. |
-| `MOCKLET_VERSION` | `1.5.0` | Release tag, without the `v`. Pin it for repeatable upgrades. |
+| `MOCKLET_VERSION` | `1.5.1` | Release tag, without the `v`. Pin it for repeatable upgrades. |
 | `MOCKLET_DOMAIN` | Required | Public web and API hostname, such as `mocklet.example.com`. |
 | `MOCKLET_MOCK_DOMAIN` | `MOCKLET_DOMAIN` | Suffix for mock hosts, without `*.`. |
 | `APP_PUBLIC_URL` | `https://<domain>` | Public web origin for links and Google sign-in. |
