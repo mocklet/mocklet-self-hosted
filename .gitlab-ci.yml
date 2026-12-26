@@ -35,7 +35,26 @@ license_ready_for_release:
         *) echo "grep failed with exit code $rc" >&2; exit 1 ;;
       esac
 
+# A tag does not repeat the checks: its commit has passed them (see commit_checked).
+.not_on_tags: &not_on_tags
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: never
+    - when: on_success
+
+# A tag publishes a commit without checking it again, so the commit needs a pipeline that has
+# passed. Red here: wait until the pipeline of the commit is green, then retry this job.
+commit_checked:
+  stage: check
+  image: alpine:3.22
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/'
+  script:
+    - >-
+      wget -qO- "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/pipelines?sha=${CI_COMMIT_SHA}&status=success" | grep -q '"id"'
+
 repository_files:
+  <<: *not_on_tags
   stage: check
   image: alpine:3.22
   script:
@@ -56,6 +75,7 @@ repository_files:
       done
 
 compose_config:
+  <<: *not_on_tags
   stage: check
   image: docker:28-cli
   script:
@@ -92,6 +112,7 @@ compose_config:
     - docker compose -f compose/runner/docker-compose.yml config --quiet
 
 shellcheck:
+  <<: *not_on_tags
   stage: check
   image: koalaman/shellcheck-alpine:v0.11.0
   script:
@@ -101,6 +122,7 @@ shellcheck:
 # (raw_exec stand-ins, no Docker). A smoke test with the server image will follow
 # once the image is published.
 nomad_jobs:
+  <<: *not_on_tags
   stage: check
   # The throwaway Nomad client needs cgroups, so the test runs in a privileged
   # container started through Docker-in-Docker on the docker-build runner (job
@@ -186,6 +208,7 @@ compose_smoke:
     - docker compose down -v
 
 helm_lint:
+  <<: *not_on_tags
   stage: check
   image:
     name: alpine/helm:3.16.4
@@ -296,6 +319,7 @@ helm_lint:
     expire_in: 1 day
 
 helm_kubeconform:
+  <<: *not_on_tags
   stage: validate
   image:
     name: ghcr.io/yannh/kubeconform:latest-alpine
@@ -332,7 +356,6 @@ helm_kind_install:
     HELM_VERSION: v3.16.4
     DO_NOT_TRACK: "1"
   rules:
-    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/'
     - if: $CI_COMMIT_BRANCH
       changes: [charts/**/*, .gitlab-ci.yml]
     - if: $CI_COMMIT_BRANCH
@@ -366,7 +389,8 @@ helm_kind_install:
 
 # The same install, then the remote MCP server (charts/ci/kind-install.sh with
 # KIND_MCP=true), with the chart's default images (appVersion and mcp.image.tag).
-# Runs on release tags without blocking the chart package; manual on branches.
+# Runs on release tags, its only automatic run, without blocking the chart package;
+# manual on branches.
 # Set MOCKLET_IMAGE_TAG and MCP_IMAGE_TAG when running it to test other images.
 helm_kind_install_mcp:
   extends: helm_kind_install
@@ -432,7 +456,7 @@ artifacthub_metadata:
       done
 
 # Blocks commits that contain secrets (gitleaks, pinned). MR pipelines scan the
-# MR commits, branch pushes scan the pushed commits, new branches and tags scan
+# MR commits, branch pushes scan the pushed commits, new branches scan
 # the full history reachable from the commit. Known false positives live in
 # .gitleaks.toml / .gitleaksignore.
 secret_scan:
@@ -449,7 +473,6 @@ secret_scan:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH
-    - if: $CI_COMMIT_TAG
   script:
     - git config --global --add safe.directory "$CI_PROJECT_DIR"
     - |
