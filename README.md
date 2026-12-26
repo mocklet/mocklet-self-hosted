@@ -14,7 +14,7 @@ files and installation guides in this repository.
 | [`charts/mocklet/`](charts/mocklet/) | Helm chart for Kubernetes | available |
 | [`compose/runner/`](compose/runner/), [`charts/mocklet-runner/`](charts/mocklet-runner/) | Hybrid runner for Mocklet Cloud workspaces (Compose and Helm) | available |
 | [`nomad/`](nomad/) | Nomad job files (Mocklet, example MySQL and Traefik) | available |
-| [`docs/mcp.md`](docs/mcp.md) | Remote MCP server (optional) for Claude, ChatGPT, Claude Code, Codex and Cursor: Compose profile `mcp`, Helm `mcp.enabled`, Nomad `mcp_enabled` | off by default; needs the server release with the OAuth server |
+| [`docs/mcp.md`](docs/mcp.md) | Remote MCP server (optional) for Claude, ChatGPT, Claude Code, Codex and Cursor: Compose profile `mcp`, Helm `mcp.enabled`, Nomad `mcp_enabled` | available, off by default |
 | [`docs/`](docs/) | Installation, upgrade and operations guides | available |
 
 Releases are tagged `vX.Y.Z`, in step with the server release. The image tag drops the
@@ -68,10 +68,9 @@ Keep the token and `.env` private.
 - **Files in this repository** (chart, Compose and Nomad files, examples, guides) are
   licensed under the [Apache License 2.0](LICENSE). You may read, change and redistribute them.
 - **The Mocklet server image** (`mocklet/mocklet`, including the web UI) is closed source
-  and free to use under the [Mocklet Self-Hosted License](EULA.md), which takes effect with the
-  first release: run it inside your organization (or operate a dedicated installation for a
+  and free to use under the [Mocklet Self-Hosted License](EULA.md): run it inside your organization (or operate a dedicated installation for a
   client), but do not resell it, offer it as a public or multi-customer service or distribute
-  modified images. Third-party notices will ship inside the image as
+  modified images. Third-party notices are inside the image as
   `/app/THIRD_PARTY_LICENSES`.
 - The Mocklet CLI, MCP server and integrations have their own licenses in their repositories.
 
