@@ -48,11 +48,14 @@ with their recorded responses. Start with 512 MiB for a small workspace, and add
 ## When to scale out
 
 A single replica with `MOCKLET_REDIS=off` and local disk `/data` is enough for small
-teams, with two limits:
+teams, with these limits:
 
 - In-memory sequence counters reset on restart, expire after 24 hours idle, and evict
   least-recently-used entries above 100,000 concurrent sequences. Pending OAuth login
   states are also lost on restart.
+- One mock tracks up to 1,000 client sessions (`X-Mocklet-Session`) with a request in the last
+  hour; with Redis the limit is 10,000. Above it, new sessions share the sequence of the mock, and
+  mocks with the matching rule `after` answer them with `429 too_many_sessions`.
 - Restarts, upgrades or host maintenance briefly interrupt traffic.
 
 Move to 2 or more replicas when you need zero-downtime rolling upgrades, high availability
