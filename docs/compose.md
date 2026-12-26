@@ -32,7 +32,7 @@ The server image is `mocklet/mocklet` on Docker Hub (mirror: `ghcr.io/mocklet/mo
 Use the deployment files and image tag from the same release.
 
 ```sh
-git clone --branch v1.6.0 https://gitlab.com/keystr0ke/mocklet-self-hosted.git
+git clone --branch v1.6.1 https://gitlab.com/keystr0ke/mocklet-self-hosted.git
 cd mocklet-self-hosted/compose
 ./scripts/init-env.sh
 ```
