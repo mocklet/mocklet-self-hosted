@@ -72,7 +72,7 @@ scrape_configs:
 | `harmockery_leader_is_leader{lock}` | `1` while this replica holds worker leadership (`mocklet:management-workers`, `mocklet:auth-workers`), `0` otherwise. |
 | `harmockery_leader_transitions_total{lock,event}` | Counter of leadership events (`acquired`, `lost`, `released`). |
 | `harmockery_audit_write_failures_total` | Audit events that could not be stored in MySQL. Any increase means gaps in the audit table. |
-| `mocklet_contract_events_total{event}` | Events of API contracts, such as created contracts, proposals and comments. |
+| `mocklet_contract_events_total{event}` | Events of API contracts: `created`, `proposed`, `approved` and `commented`. |
 | `mocklet_contract_mocks_total{caller,result}` | Attempts to start a mock from a contract. |
 | `mocklet_contract_violations_total{validation}` | Requests that broke the contract of their mock, for strict and lenient mocks. |
 | `harmockery_db_query_duration_seconds{op,table}` | MySQL round-trip time across management, runtime and auth (`op`: `read`, `write`, `prepare`, `begin`, `commit`, `rollback`; `table`: first table named in the statement). |
