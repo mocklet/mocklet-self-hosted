@@ -107,8 +107,8 @@ email/password registration. The default is `true`, and it takes effect only whe
 delivery is configured.
 
 When public sign-up is off (or when email is disabled), nobody can create an email and
-password account, and workspace invitations only add people who already have an account.
-New team members can still sign in with Google when it is configured (the email domain
+password account, and invitations to workspaces and API contracts only add people who already have
+an account. New team members can still sign in with Google when it is configured (the email domain
 limit applies). If neither email nor Google sign-in is available, only the first
 administrator created during setup has an account.
 
