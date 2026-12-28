@@ -38,7 +38,10 @@ sends no telemetry.
 - The rule `after` sees only the requests that the same runner answered. With several replicas, send
   all requests of a session to one of them.
 - Mocks with the matching rules `match_on` or `after` need a runner 1.5.1 or later, mocks with `when`
-  1.6.0 or later. An older one refuses them and keeps serving its other mocks.
+  1.6.0 or later, and mocks from an API contract 1.7.0 or later. An older one refuses them and keeps
+  serving its other mocks.
+- Mocks from an API contract are always lenient: a request that breaks the contract gets the usual answer
+  instead of `422`, and the differences are not counted.
 - Request logs, unmatched-request diagnostics and statistics are not recorded.
 - Replay requests from the browser extension are not served by a runner.
 - Mocks are read-only: create, change and delete them in Mocklet Cloud.
@@ -62,7 +65,7 @@ docker run -d --name mocklet-runner --restart unless-stopped -p 8081:8081 \
   -e MOCKLET_RUNNER_TOKEN=mrt_... \
   -e MOCKLET_RUNNER_PATH_ROUTING=on \
   -v mocklet-runner:/data \
-  mocklet/mocklet:1.6.1 serve --role=runtime
+  mocklet/mocklet:1.7.0 serve --role=runtime
 ```
 
 To keep the token out of `docker inspect` and your shell history, mount it as
@@ -92,7 +95,7 @@ runner with the token in a Secret:
 
 ```sh
 kubectl -n mocks create secret generic mocklet-runner-token --from-literal=token=mrt_...
-helm install mocklet-runner oci://registry.gitlab.com/keystr0ke/mocklet-self-hosted/charts/mocklet-runner --version 1.6.1 -n mocks \
+helm install mocklet-runner oci://registry.gitlab.com/keystr0ke/mocklet-self-hosted/charts/mocklet-runner --version 1.7.0 -n mocks \
   --set runner.existingSecret=mocklet-runner-token
 ```
 

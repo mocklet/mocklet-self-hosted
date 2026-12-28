@@ -89,8 +89,9 @@ Use this checklist before exposing a self-hosted Mocklet installation to users.
   `TEMPLATE_SHARE_*` in [Configuration](configuration.md#server-and-database). The limit per IP
   address needs a correct `MOCKLET_TRUSTED_PROXIES`.
 - **Know what public contracts do**: a person who manages an API contract can make it public. Everyone who
-  can reach your server can then read its agreed version without an account, including the examples in it.
-  With an account they can also start a mock from it.
+  can reach your server can then read it without an account: its versions with their examples, all proposals,
+  and the comments with the names of their authors, but no email addresses. With an account they can also
+  start a mock from it.
 - **Keep mocks without an account off unless you need them**: `CONTRACT_ANON_SPAWN_ENABLED=true` lets
   people without an account start a mock from a public contract. Such a mock stops after 5 minutes. One
   IP address (for IPv6, one /64 network) has at most one running, and one contract at most 50. The limit
@@ -120,19 +121,19 @@ Use this checklist before exposing a self-hosted Mocklet installation to users.
   public key [`cosign.pub`](../cosign.pub) from this repository:
 
   ```sh
-  cosign verify --key cosign.pub mocklet/mocklet:1.6.1
+  cosign verify --key cosign.pub mocklet/mocklet:1.7.0
   ```
 
   The GHCR mirror is signed with the same key:
 
   ```sh
-  cosign verify --key cosign.pub ghcr.io/mocklet/mocklet:1.6.1
+  cosign verify --key cosign.pub ghcr.io/mocklet/mocklet:1.7.0
   ```
 
   Pin the verified digest (`mocklet/mocklet@sha256:...`) if your platform supports it.
   Kubernetes admission controllers such as Kyverno or the Sigstore policy-controller
   can enforce the same key.
-- **Pin image tags**: set an explicit release tag such as `1.6.1` (`MOCKLET_VERSION` in Compose,
+- **Pin image tags**: set an explicit release tag such as `1.7.0` (`MOCKLET_VERSION` in Compose,
   `image.tag` in Helm, `image` in Nomad) instead of `latest`, and keep your deployment
   files on the matching release.
 - **Back up before upgrading**: migrations are backward compatible within a release line
