@@ -38,8 +38,8 @@ sends no telemetry.
 - The rule `after` sees only the requests that the same runner answered. With several replicas, send
   all requests of a session to one of them.
 - Mocks with the matching rules `match_on` or `after` need a runner 1.5.1 or later, mocks with `when`
-  1.6.0 or later, and mocks from an API contract 1.7.0 or later. An older one refuses them and keeps
-  serving its other mocks.
+  1.6.0 or later, and mocks with `query` or from an API contract 1.7.0 or later. An older one refuses
+  them and keeps serving its other mocks.
 - Mocks from an API contract are always lenient: a request that breaks the contract gets the usual answer
   instead of `422`, and the differences are not counted.
 - Request logs, unmatched-request diagnostics and statistics are not recorded.

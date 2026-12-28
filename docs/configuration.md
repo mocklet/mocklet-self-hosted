@@ -42,8 +42,8 @@ The server image is `mocklet/mocklet` on Docker Hub (mirror: `ghcr.io/mocklet/mo
 | `MOCKLET_AUTO_MIGRATE` | `true` in Compose (`false` in Helm when the migration Job is enabled) | Run embedded MySQL migrations at startup (`true`/`false`). |
 | `MOCKLET_LEADER_ELECTION` | `true` | Coordinate background workers across replicas via MySQL `GET_LOCK` (per MySQL server instance, not shared across Galera/multi-primary clusters). |
 | `TEMPLATE_SHARE_MAX_ACTIVE_MOCKS` | `20` | Mocks that one [share link](security.md#access-control) can have running at one time. |
-| `TEMPLATE_SHARE_IP_RATE_LIMITER_MAX_REQUESTS`, `TEMPLATE_SHARE_IP_RATE_LIMITER_PERIOD` | `20`, `1h` | Mocks that one IP address can start through share links in the period, per replica. |
-| `CONTRACTS_PUBLIC_URL` | `<APP_PUBLIC_URL>/contracts` | Address of the API contracts page, used in invitations. |
+| `TEMPLATE_SHARE_IP_RATE_LIMITER_MAX_REQUESTS`, `TEMPLATE_SHARE_IP_RATE_LIMITER_PERIOD` | `20`, `1h` | Mocks that one IP address can start in the period, per replica: through share links and, without an account, from public contracts. |
+| `CONTRACTS_PUBLIC_URL` | `<APP_PUBLIC_URL>/contracts` | Address of the API contracts page, used in invitations. Leave it unset unless the page is served elsewhere: mocks started from contracts get its scheme (`https` or `http`) too. |
 | `CONTRACT_INVITATION_TTL` | `168h` | How long an invitation to a contract works. |
 | `CONTRACT_MAX_COMMENT_BYTES` | `4000` | Size limit of one comment on a contract, at most `65535`. |
 | `CONTRACT_ANON_SPAWN_ENABLED` | `false` | Let people without an account start mocks from [public contracts](security.md#access-control). |

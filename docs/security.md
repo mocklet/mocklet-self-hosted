@@ -93,9 +93,11 @@ Use this checklist before exposing a self-hosted Mocklet installation to users.
   and the comments with the names of their authors, but no email addresses. With an account they can also
   start a mock from it.
 - **Keep mocks without an account off unless you need them**: `CONTRACT_ANON_SPAWN_ENABLED=true` lets
-  people without an account start a mock from a public contract. Such a mock stops after 5 minutes. One
-  IP address (for IPv6, one /64 network) has at most one running, and one contract at most 50. The limit
-  per IP address needs a correct `MOCKLET_TRUSTED_PROXIES`.
+  people without an account start a mock from a public contract. By default, such a mock stops after
+  5 minutes and one contract has at most 50 running (`CONTRACT_ANON_*` in
+  [Configuration](configuration.md#server-and-database)). One IP address (for IPv6, one /64 network) has
+  at most one running, and its attempts also count towards `TEMPLATE_SHARE_IP_RATE_LIMITER_*`. Both limits
+  need a correct `MOCKLET_TRUSTED_PROXIES`.
 - **Use a least-privilege MySQL user**: do not connect Mocklet as MySQL `root`. Create a
   dedicated user granted privileges only on the `mocklet` database. To separate schema
   changes from runtime queries, point `MYSQL_DSN` at a DML-only user and pass a separate
