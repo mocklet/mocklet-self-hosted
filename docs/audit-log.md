@@ -11,6 +11,8 @@ Mocklet records security-relevant actions in MySQL and can stream them to your S
 - Changes in **Administration**: setting keys only, never values, plus telemetry actions.
 - Workspaces: create, rename, delete and leave; member role changes and removals;
   invitations.
+- API contracts: changed settings, such as making a contract public, and deletion; members and
+  invitations; approvals and withdrawn proposals; comments deleted by somebody other than their author.
 - Service users: create. Service tokens: create and revoke (never the token value).
 - Templates and mocks deleted by a user (expired mocks are not recorded).
 - With the [remote MCP server](mcp.md): AI client approvals and denials

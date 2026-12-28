@@ -33,7 +33,7 @@ services:
 
   mocklet:
     <<: *service
-    image: ${MOCKLET_IMAGE:-mocklet/mocklet}:${MOCKLET_VERSION:-1.6.1}
+    image: ${MOCKLET_IMAGE:-mocklet/mocklet}:${MOCKLET_VERSION:-1.7.0}
     command: ["serve", "--role=all"]
     depends_on:
       mysql:
@@ -78,6 +78,12 @@ services:
       TEMPLATE_SHARE_MAX_ACTIVE_MOCKS: ${TEMPLATE_SHARE_MAX_ACTIVE_MOCKS:-}
       TEMPLATE_SHARE_IP_RATE_LIMITER_MAX_REQUESTS: ${TEMPLATE_SHARE_IP_RATE_LIMITER_MAX_REQUESTS:-}
       TEMPLATE_SHARE_IP_RATE_LIMITER_PERIOD: ${TEMPLATE_SHARE_IP_RATE_LIMITER_PERIOD:-}
+      CONTRACTS_PUBLIC_URL: ${CONTRACTS_PUBLIC_URL:-}
+      CONTRACT_INVITATION_TTL: ${CONTRACT_INVITATION_TTL:-}
+      CONTRACT_MAX_COMMENT_BYTES: ${CONTRACT_MAX_COMMENT_BYTES:-}
+      CONTRACT_ANON_SPAWN_ENABLED: ${CONTRACT_ANON_SPAWN_ENABLED:-}
+      CONTRACT_ANON_MOCK_TTL: ${CONTRACT_ANON_MOCK_TTL:-}
+      CONTRACT_ANON_MAX_ACTIVE_PER_CONTRACT: ${CONTRACT_ANON_MAX_ACTIVE_PER_CONTRACT:-}
       GOMEMLIMIT: ${GOMEMLIMIT:-}
       MOCKLET_TELEMETRY: ${MOCKLET_TELEMETRY:-}
       MOCKLET_UPDATE_CHECK: ${MOCKLET_UPDATE_CHECK:-}
@@ -129,7 +135,7 @@ services:
   mcp:
     <<: *service
     profiles: [mcp]
-    image: ${MCP_IMAGE:-mocklet/mcp}:${MCP_VERSION:-1.22.0}
+    image: ${MCP_IMAGE:-mocklet/mcp}:${MCP_VERSION:-1.23.0}
     command: ["--transport", "http"]
     depends_on:
       mocklet:
