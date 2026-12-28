@@ -88,6 +88,13 @@ Use this checklist before exposing a self-hosted Mocklet installation to users.
   20 mocks at once and then one more every 3 minutes, counted by each replica on its own. Change this with
   `TEMPLATE_SHARE_*` in [Configuration](configuration.md#server-and-database). The limit per IP
   address needs a correct `MOCKLET_TRUSTED_PROXIES`.
+- **Know what public contracts do**: a person who manages an API contract can make it public. Everyone who
+  can reach your server can then read its agreed version without an account, including the examples in it.
+  With an account they can also start a mock from it.
+- **Keep mocks without an account off unless you need them**: `CONTRACT_ANON_SPAWN_ENABLED=true` lets
+  people without an account start a mock from a public contract. Such a mock stops after 5 minutes. One
+  IP address (for IPv6, one /64 network) has at most one running, and one contract at most 50. The limit
+  per IP address needs a correct `MOCKLET_TRUSTED_PROXIES`.
 - **Use a least-privilege MySQL user**: do not connect Mocklet as MySQL `root`. Create a
   dedicated user granted privileges only on the `mocklet` database. To separate schema
   changes from runtime queries, point `MYSQL_DSN` at a DML-only user and pass a separate

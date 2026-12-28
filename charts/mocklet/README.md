@@ -464,7 +464,7 @@ dump and HAR backup, and deploy the previous release tag.
 | `migrate.job.nodeSelector` | object | `{}` | Node selector for the migration Job (falls back to `nodeSelector`). |
 | `migrate.job.tolerations` | list | `[]` | Tolerations for the migration Job (falls back to `tolerations`). |
 | `migrate.job.affinity` | object | `{}` | Affinity for the migration Job (falls back to `affinity`). |
-| `extraEnv` | list | `[]` | Additional environment variables (email, Google OAuth, telemetry, `DO_NOT_TRACK`, `MOCKLET_SETUP_TOKEN`). |
+| `extraEnv` | list | `[]` | Additional environment variables (email, Google OAuth, telemetry, `DO_NOT_TRACK`, `MOCKLET_SETUP_TOKEN`, `CONTRACT_*`). |
 | `extraEnvFrom` | list | `[]` | Additional `envFrom` Secret/ConfigMap references. |
 | `serviceAccount.create` | bool | `true` | Create a dedicated ServiceAccount. |
 | `serviceAccount.automount` | bool | `false` | Mount the ServiceAccount API token into pods. |

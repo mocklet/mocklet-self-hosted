@@ -141,7 +141,7 @@ migrate:
 
 # Additional environment variables for the mocklet-server container.
 # Use this for optional settings such as email, Google OAuth, telemetry, update checks,
-# DO_NOT_TRACK or MOCKLET_SETUP_TOKEN.
+# DO_NOT_TRACK, MOCKLET_SETUP_TOKEN or the CONTRACT_* settings (docs/configuration.md).
 extraEnv: []
   # - name: DO_NOT_TRACK
   #   value: "1"
