@@ -10,7 +10,7 @@ For a full self-hosted Mocklet, use the [`mocklet` chart](../mocklet/README.md).
 ## Prerequisites
 
 - Kubernetes 1.26+, Helm 3.12+
-- A runner token (`mrt_...`) from **Workspace settings → Runners** in Mocklet
+- A runner token (`mrt_...`) from **Settings → Runners** in Mocklet
 - Outbound HTTPS from the pods to the Mocklet API (`api.mocklet.io` by default)
 
 ## Install
@@ -18,7 +18,7 @@ For a full self-hosted Mocklet, use the [`mocklet` chart](../mocklet/README.md).
 ```sh
 kubectl create namespace mocks
 kubectl -n mocks create secret generic mocklet-runner-token --from-literal=token=mrt_...
-helm install mocklet-runner oci://registry.gitlab.com/keystr0ke/mocklet-self-hosted/charts/mocklet-runner --version 1.7.1 -n mocks \
+helm install mocklet-runner oci://registry.gitlab.com/keystr0ke/mocklet-self-hosted/charts/mocklet-runner --version 1.8.0 -n mocks \
   --set runner.existingSecret=mocklet-runner-token
 ```
 

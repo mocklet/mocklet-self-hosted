@@ -20,7 +20,7 @@ nameOverride: ""
 fullnameOverride: ""
 
 runner:
-  # Runner token (mrt_...) from Workspace settings > Runners. Prefer
+  # Runner token (mrt_...) from Settings > Runners. Prefer
   # existingSecret so the token stays out of values files.
   token: ""
   # Existing Secret with the token; the chart then creates no Secret. Pods

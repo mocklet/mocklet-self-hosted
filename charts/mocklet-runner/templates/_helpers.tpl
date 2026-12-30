@@ -73,7 +73,7 @@ imagePullSecrets:
 
 {{- define "runner.validate" -}}
 {{- if and (not .Values.runner.token) (not .Values.runner.existingSecret) -}}
-  {{- fail "set runner.token or runner.existingSecret: create a runner token in Workspace settings > Runners" -}}
+  {{- fail "set runner.token or runner.existingSecret: create a runner token in Settings > Runners" -}}
 {{- end -}}
 {{- if and .Values.runner.token .Values.runner.existingSecret -}}
   {{- fail "set either runner.token or runner.existingSecret, not both" -}}
