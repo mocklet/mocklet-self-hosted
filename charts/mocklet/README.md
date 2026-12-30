@@ -12,7 +12,7 @@ The chart is published as an OCI artifact with each release; its version and `ap
 
 ```sh
 helm install mocklet oci://registry.gitlab.com/keystr0ke/mocklet-self-hosted/charts/mocklet \
-  --version 1.8.0 \
+  --version 1.9.0 \
   --namespace mocklet --create-namespace \
   --timeout 15m \
   -f my-values.yaml
@@ -464,7 +464,7 @@ dump and HAR backup, and deploy the previous release tag.
 | `migrate.job.nodeSelector` | object | `{}` | Node selector for the migration Job (falls back to `nodeSelector`). |
 | `migrate.job.tolerations` | list | `[]` | Tolerations for the migration Job (falls back to `tolerations`). |
 | `migrate.job.affinity` | object | `{}` | Affinity for the migration Job (falls back to `affinity`). |
-| `extraEnv` | list | `[]` | Additional environment variables (email, Google OAuth, telemetry, `DO_NOT_TRACK`, `MOCKLET_SETUP_TOKEN`, `CONTRACT_*`). |
+| `extraEnv` | list | `[]` | Additional environment variables (email, Google OAuth, telemetry, `DO_NOT_TRACK`, `MOCKLET_SETUP_TOKEN`, `CONTRACT_*`, `DEFECT*`). |
 | `extraEnvFrom` | list | `[]` | Additional `envFrom` Secret/ConfigMap references. |
 | `serviceAccount.create` | bool | `true` | Create a dedicated ServiceAccount. |
 | `serviceAccount.automount` | bool | `false` | Mount the ServiceAccount API token into pods. |
@@ -519,7 +519,7 @@ dump and HAR backup, and deploy the previous release tag.
 | `oauth.signingKey.key` | string | `"signingKey"` | Key name in `oauth.signingKey.existingSecret`. |
 | `mcp.enabled` | bool | `false` | Run the remote MCP server and turn on the OAuth server. |
 | `mcp.image.repository` | string | `"mocklet/mcp"` | MCP server image. |
-| `mcp.image.tag` | string | `"1.23.0"` | MCP server image tag. |
+| `mcp.image.tag` | string | `"1.24.0"` | MCP server image tag. |
 | `mcp.image.pullPolicy` | string | `"IfNotPresent"` | Image pull policy. |
 | `mcp.replicaCount` | int | `1` | MCP replicas (`>1` requires `mcp.uploadStorage: s3` and `redis.enabled`). |
 | `mcp.publicUrl` | string | `""` | Public MCP URL (`MCP_PUBLIC_URL`, also `MCP_RESOURCE_URL` of Mocklet; defaults to `https://<domain>/mcp`). |
