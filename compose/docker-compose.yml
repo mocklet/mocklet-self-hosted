@@ -33,7 +33,7 @@ services:
 
   mocklet:
     <<: *service
-    image: ${MOCKLET_IMAGE:-mocklet/mocklet}:${MOCKLET_VERSION:-1.8.0}
+    image: ${MOCKLET_IMAGE:-mocklet/mocklet}:${MOCKLET_VERSION:-1.9.0}
     command: ["serve", "--role=all"]
     depends_on:
       mysql:
@@ -84,6 +84,12 @@ services:
       CONTRACT_ANON_SPAWN_ENABLED: ${CONTRACT_ANON_SPAWN_ENABLED:-}
       CONTRACT_ANON_MOCK_TTL: ${CONTRACT_ANON_MOCK_TTL:-}
       CONTRACT_ANON_MAX_ACTIVE_PER_CONTRACT: ${CONTRACT_ANON_MAX_ACTIVE_PER_CONTRACT:-}
+      DEFECTS_ENABLED: ${DEFECTS_ENABLED:-}
+      DEFECTS_PUBLIC_ENABLED: ${DEFECTS_PUBLIC_ENABLED:-}
+      DEFECT_REPORTS_EMAIL: ${DEFECT_REPORTS_EMAIL:-}
+      DEFECTS_CLOUD_SPAWN_ENABLED: ${DEFECTS_CLOUD_SPAWN_ENABLED:-}
+      DEFECT_INVITATION_TTL: ${DEFECT_INVITATION_TTL:-}
+      DEFECT_MOCK_MAX_TTL: ${DEFECT_MOCK_MAX_TTL:-}
       GOMEMLIMIT: ${GOMEMLIMIT:-}
       MOCKLET_TELEMETRY: ${MOCKLET_TELEMETRY:-}
       MOCKLET_UPDATE_CHECK: ${MOCKLET_UPDATE_CHECK:-}
@@ -135,7 +141,7 @@ services:
   mcp:
     <<: *service
     profiles: [mcp]
-    image: ${MCP_IMAGE:-mocklet/mcp}:${MCP_VERSION:-1.23.0}
+    image: ${MCP_IMAGE:-mocklet/mcp}:${MCP_VERSION:-1.24.0}
     command: ["--transport", "http"]
     depends_on:
       mocklet:
