@@ -1,7 +1,8 @@
 # Email delivery
 
 Mocklet sends transactional email for two-step sign-up confirmation, password resets and
-invitations to workspaces and API contracts. You can configure delivery in **Administration** (saved in MySQL
+invitations to workspaces, API contracts and defects, and tells administrators about reports of defects. You can
+configure delivery in **Administration** (saved in MySQL
 with secrets encrypted by `MOCKLET_SECRET_KEY`) or through environment variables.
 
 Setting an environment variable overrides the value stored in MySQL and locks that field
@@ -149,7 +150,7 @@ When email delivery is off:
 
 - Public email/password sign-up is unavailable even if `SIGNUP_ENABLED=true`.
 - Self-service password reset is unavailable.
-- Invitations to workspaces and API contracts are not emailed. Mocklet shows the link after you create an
+- Invitations to workspaces, API contracts and defects are not emailed. Mocklet shows the link after you create an
   invitation, so that you can send it yourself. For a workspace, the page may say that the invitation was
   emailed; it was not. Invitees need an existing account or Google sign-in. See
   [Sign-in and access control](sign-in.md#disable-public-sign-up).

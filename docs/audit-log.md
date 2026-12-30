@@ -13,6 +13,9 @@ Mocklet records security-relevant actions in MySQL and can stream them to your S
   invitations.
 - API contracts: changed settings, such as making a contract public, and deletion; members and
   invitations; approvals and withdrawn proposals; comments deleted by somebody other than their author.
+- Defects: who can open one, new passwords, members and invitations, downloaded recordings, deletion, comments
+  deleted by somebody other than their author, and what administrators hid or unpublished. Titles of drafts are
+  left out.
 - Service users: create. Service tokens: create and revoke (never the token value).
 - Templates and mocks deleted by a user (expired mocks are not recorded).
 - With the [remote MCP server](mcp.md): AI client approvals and denials

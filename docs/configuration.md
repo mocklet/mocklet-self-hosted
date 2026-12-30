@@ -20,7 +20,7 @@ The server image is `mocklet/mocklet` on Docker Hub (mirror: `ghcr.io/mocklet/mo
 | Variable | Compose value or default | Purpose |
 |---|---|---|
 | `MOCKLET_IMAGE` | `mocklet/mocklet` | Repository without tag: `mocklet/mocklet`, the mirror `ghcr.io/mocklet/mocklet`, or your own mirror. |
-| `MOCKLET_VERSION` | `1.8.0` | Release tag, without the `v`. Pin it for repeatable upgrades. |
+| `MOCKLET_VERSION` | `1.9.0` | Release tag, without the `v`. Pin it for repeatable upgrades. |
 | `MOCKLET_DOMAIN` | Required | Public web and API hostname, such as `mocklet.example.com`. |
 | `MOCKLET_MOCK_DOMAIN` | `MOCKLET_DOMAIN` | Suffix for mock hosts, without `*.`. |
 | `APP_PUBLIC_URL` | `https://<domain>` | Public web origin for links and Google sign-in. |
@@ -49,6 +49,11 @@ The server image is `mocklet/mocklet` on Docker Hub (mirror: `ghcr.io/mocklet/mo
 | `CONTRACT_ANON_SPAWN_ENABLED` | `false` | Let people without an account start mocks from [public contracts](security.md#access-control). |
 | `CONTRACT_ANON_MOCK_TTL` | `5m` | Lifetime of such a mock, from `1s` to `24h`. |
 | `CONTRACT_ANON_MAX_ACTIVE_PER_CONTRACT` | `50` | Such mocks that one contract can have running at one time. |
+| `DEFECTS_ENABLED` | `false` | Turn on defects: pages with a bug, and the mocks and calls that reproduce it. Without it the tab **Defects** is hidden. |
+| `DEFECTS_PUBLIC_ENABLED` | `false` | Let people open defects [without an account](security.md#access-control): public ones, and with a password the others that allow it. Turning it off closes them without changing them: when it is on again, they are open again. |
+| `DEFECTS_CLOUD_SPAWN_ENABLED` | `true` | Let readers start the mocks of a defect on this server. When off, they start only with the CLI on the machine of the reader. |
+| `DEFECT_INVITATION_TTL` | `168h` | How long an invitation to a defect works. |
+| `DEFECT_MOCK_MAX_TTL` | `24h` | Longest lifetime of a mock started from a defect, from `1m` to `8760h`. |
 | `GOMEMLIMIT` | Unset | Soft memory limit of the server process, for example `3200MiB`. See [Memory for large recordings](sizing.md#memory-for-large-recordings). |
 | `MODE` | Fixed at `Prod` | Production mode. |
 | `MOCKLET_DISTRIBUTION` | Fixed at `compose` (or `helm` in the Helm chart) | Install method for update checks and telemetry. |
@@ -149,7 +154,7 @@ MCP server (`mcp` service):
 
 | Variable | Compose value or default | Purpose |
 |---|---|---|
-| `MCP_IMAGE`, `MCP_VERSION` | `mocklet/mcp`, `1.23.0` | Image repository without a tag, and its release tag. |
+| `MCP_IMAGE`, `MCP_VERSION` | `mocklet/mcp`, `1.24.0` | Image repository without a tag, and its release tag. |
 | `MCP_PUBLIC_URL` | `https://<domain>/mcp` | Public MCP URL given to AI clients. |
 | `MCP_LISTEN` | Fixed at `:8087` | Listener inside the container. |
 | `MOCKLET_API_URL` | `http://mocklet-api:8080` in Compose, `http://<release>:8080` in Helm, the first Mocklet address in Nomad | Mocklet API, called directly. |

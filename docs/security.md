@@ -98,6 +98,15 @@ Use this checklist before exposing a self-hosted Mocklet installation to users.
   [Configuration](configuration.md#server-and-database)). One IP address (for IPv6, one /64 network) has
   at most one running, and its attempts also count towards `TEMPLATE_SHARE_IP_RATE_LIMITER_*`. Both limits
   need a correct `MOCKLET_TRUSTED_PROXIES`.
+- **Know what public defects do**: with `DEFECTS_PUBLIC_ENABLED=true` the creator of a defect, or an owner of its
+  workspace, can open it to everybody who can reach your server, with or without a password. They read its text,
+  steps and comments, but no email addresses. With an account they can also start its mocks and download their
+  recordings. Search engines can index public defects, and a defect can be listed in the catalog at
+  `/defects/catalog`.
+- **Look at reports about defects**: every reader of such a defect can report it, without an account too. The
+  administrators see the reports under **Administration → Defect reports**, where they can hide a defect from the
+  catalog or unpublish it. They get an email about the first report only: there is no other one while a report about
+  the same defect is open.
 - **Use a least-privilege MySQL user**: do not connect Mocklet as MySQL `root`. Create a
   dedicated user granted privileges only on the `mocklet` database. To separate schema
   changes from runtime queries, point `MYSQL_DSN` at a DML-only user and pass a separate
@@ -123,19 +132,19 @@ Use this checklist before exposing a self-hosted Mocklet installation to users.
   public key [`cosign.pub`](../cosign.pub) from this repository:
 
   ```sh
-  cosign verify --key cosign.pub mocklet/mocklet:1.8.0
+  cosign verify --key cosign.pub mocklet/mocklet:1.9.0
   ```
 
   The GHCR mirror is signed with the same key:
 
   ```sh
-  cosign verify --key cosign.pub ghcr.io/mocklet/mocklet:1.8.0
+  cosign verify --key cosign.pub ghcr.io/mocklet/mocklet:1.9.0
   ```
 
   Pin the verified digest (`mocklet/mocklet@sha256:...`) if your platform supports it.
   Kubernetes admission controllers such as Kyverno or the Sigstore policy-controller
   can enforce the same key.
-- **Pin image tags**: set an explicit release tag such as `1.8.0` (`MOCKLET_VERSION` in Compose,
+- **Pin image tags**: set an explicit release tag such as `1.9.0` (`MOCKLET_VERSION` in Compose,
   `image.tag` in Helm, `image` in Nomad) instead of `latest`, and keep your deployment
   files on the matching release.
 - **Back up before upgrading**: migrations are backward compatible within a release line
