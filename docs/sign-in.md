@@ -133,7 +133,7 @@ issued tokens and revocations are recorded in the [audit log](audit-log.md).
 
 **Service tokens instead of OAuth.** Clients that cannot run the OAuth flow can send a
 service token as `Authorization: Bearer mst_...` to `https://<domain>/mcp`. Create it for
-a service user in the web app under **Service users**. It has the same access as with
+a service user in the web app under **Settings → Service users**. It has the same access as with
 the CLI.
 
 **Signing key.** Mocklet signs access tokens with an EC P-256 key. Unless you set

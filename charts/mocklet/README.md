@@ -12,7 +12,7 @@ The chart is published as an OCI artifact with each release; its version and `ap
 
 ```sh
 helm install mocklet oci://registry.gitlab.com/keystr0ke/mocklet-self-hosted/charts/mocklet \
-  --version 1.7.1 \
+  --version 1.8.0 \
   --namespace mocklet --create-namespace \
   --timeout 15m \
   -f my-values.yaml
