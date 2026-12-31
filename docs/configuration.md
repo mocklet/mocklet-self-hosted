@@ -20,7 +20,7 @@ The server image is `mocklet/mocklet` on Docker Hub (mirror: `ghcr.io/mocklet/mo
 | Variable | Compose value or default | Purpose |
 |---|---|---|
 | `MOCKLET_IMAGE` | `mocklet/mocklet` | Repository without tag: `mocklet/mocklet`, the mirror `ghcr.io/mocklet/mocklet`, or your own mirror. |
-| `MOCKLET_VERSION` | `1.9.0` | Release tag, without the `v`. Pin it for repeatable upgrades. |
+| `MOCKLET_VERSION` | `1.9.1` | Release tag, without the `v`. Pin it for repeatable upgrades. |
 | `MOCKLET_DOMAIN` | Required | Public web and API hostname, such as `mocklet.example.com`. |
 | `MOCKLET_MOCK_DOMAIN` | `MOCKLET_DOMAIN` | Suffix for mock hosts, without `*.`. |
 | `APP_PUBLIC_URL` | `https://<domain>` | Public web origin for links and Google sign-in. |
@@ -45,11 +45,11 @@ The server image is `mocklet/mocklet` on Docker Hub (mirror: `ghcr.io/mocklet/mo
 | `TEMPLATE_SHARE_IP_RATE_LIMITER_MAX_REQUESTS`, `TEMPLATE_SHARE_IP_RATE_LIMITER_PERIOD` | `20`, `1h` | Mocks that one IP address can start in the period, per replica: through share links and, without an account, from public contracts. |
 | `CONTRACTS_PUBLIC_URL` | `<APP_PUBLIC_URL>/contracts` | Address of the API contracts page, used in invitations. Leave it unset unless the page is served elsewhere: mocks started from contracts get its scheme (`https` or `http`) too. |
 | `CONTRACT_INVITATION_TTL` | `168h` | How long an invitation to a contract works. |
-| `CONTRACT_MAX_COMMENT_BYTES` | `4000` | Size limit of one comment on a contract, at most `65535`. |
+| `CONTRACT_MAX_COMMENT_BYTES` | `4000` | Size limit of one comment on a contract or a defect, at most `65535`. |
 | `CONTRACT_ANON_SPAWN_ENABLED` | `false` | Let people without an account start mocks from [public contracts](security.md#access-control). |
 | `CONTRACT_ANON_MOCK_TTL` | `5m` | Lifetime of such a mock, from `1s` to `24h`. |
 | `CONTRACT_ANON_MAX_ACTIVE_PER_CONTRACT` | `50` | Such mocks that one contract can have running at one time. |
-| `DEFECTS_ENABLED` | `false` | Turn on defects: pages with a bug, and the mocks and calls that reproduce it. Without it the tab **Defects** is hidden. |
+| `DEFECTS_ENABLED` | `false` | Turn on defects: pages with a bug, and the mocks and calls that reproduce it. Without it the tab **Defects** is hidden. Their texts can have images from other sites, so the web UI loads `https:` images while defects are on. |
 | `DEFECTS_PUBLIC_ENABLED` | `false` | Let people open defects [without an account](security.md#access-control): public ones, and with a password the others that allow it. Turning it off closes them without changing them: when it is on again, they are open again. |
 | `DEFECT_REPORTS_EMAIL` | empty | Address that gets a message when somebody reports a defect that can be opened without an account, besides the administrators. |
 | `DEFECTS_CLOUD_SPAWN_ENABLED` | `true` | Let readers start the mocks of a defect on this server. When off, they start only with the CLI on the machine of the reader. |

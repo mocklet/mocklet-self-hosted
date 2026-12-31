@@ -105,7 +105,8 @@ Use this checklist before exposing a self-hosted Mocklet installation to users.
   `/defects/catalog`.
 - **Look at reports about defects**: every reader of such a defect can report it, without an account too. The
   administrators see the reports under **Administration → Defect reports**, where they can hide a defect from the
-  catalog or unpublish it. They, and the address in `DEFECT_REPORTS_EMAIL`, get an email about the first
+  catalog, unpublish it or delete it. They can also read a reported defect after it was unpublished, as a draft
+  too. They, and the address in `DEFECT_REPORTS_EMAIL`, get an email about the first
   report only: there is no other one while a report about the same defect is open.
 - **Use a least-privilege MySQL user**: do not connect Mocklet as MySQL `root`. Create a
   dedicated user granted privileges only on the `mocklet` database. To separate schema
@@ -132,19 +133,19 @@ Use this checklist before exposing a self-hosted Mocklet installation to users.
   public key [`cosign.pub`](../cosign.pub) from this repository:
 
   ```sh
-  cosign verify --key cosign.pub mocklet/mocklet:1.9.0
+  cosign verify --key cosign.pub mocklet/mocklet:1.9.1
   ```
 
   The GHCR mirror is signed with the same key:
 
   ```sh
-  cosign verify --key cosign.pub ghcr.io/mocklet/mocklet:1.9.0
+  cosign verify --key cosign.pub ghcr.io/mocklet/mocklet:1.9.1
   ```
 
   Pin the verified digest (`mocklet/mocklet@sha256:...`) if your platform supports it.
   Kubernetes admission controllers such as Kyverno or the Sigstore policy-controller
   can enforce the same key.
-- **Pin image tags**: set an explicit release tag such as `1.9.0` (`MOCKLET_VERSION` in Compose,
+- **Pin image tags**: set an explicit release tag such as `1.9.1` (`MOCKLET_VERSION` in Compose,
   `image.tag` in Helm, `image` in Nomad) instead of `latest`, and keep your deployment
   files on the matching release.
 - **Back up before upgrading**: migrations are backward compatible within a release line
