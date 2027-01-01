@@ -55,7 +55,7 @@ The server image is `mocklet/mocklet` on Docker Hub (mirror: `ghcr.io/mocklet/mo
 | `DEFECTS_CLOUD_SPAWN_ENABLED` | `true` | Let readers start the mocks of a defect on this server. When off, they start only with the CLI on the machine of the reader. |
 | `DEFECT_INVITATION_TTL` | `168h` | How long an invitation to a defect works. |
 | `DEFECT_MOCK_MAX_TTL` | `24h` | Longest lifetime of a mock started from a defect, from `1m` to `8760h`. |
-| `DEFECT_UPSTREAM_TRACKING_ENABLED` | `false` | Ask GitHub once a day whether the bugs that defects link to are fixed. Needs `DEFECTS_ENABLED` and `GITHUB_API_TOKEN`. See [below](#follow-the-fix-of-a-defect-on-github). |
+| `DEFECT_UPSTREAM_TRACKING_ENABLED` | `false` | Ask GitHub regularly whether the bugs that defects link to are fixed. Needs `DEFECTS_ENABLED` and `GITHUB_API_TOKEN`. See [below](#follow-the-fix-of-a-defect-on-github). |
 | `GITHUB_API_TOKEN` | empty | Secret. GitHub token for these questions, without any permissions. |
 | `GOMEMLIMIT` | Unset | Soft memory limit of the server process, for example `3200MiB`. See [Memory for large recordings](sizing.md#memory-for-large-recordings). |
 | `MODE` | Fixed at `Prod` | Production mode. |
@@ -67,19 +67,22 @@ in `.env` alone cannot rotate existing credentials.
 
 ### Follow the fix of a defect on GitHub
 
-When a defect links to an issue or a pull request in a public GitHub repository, Mocklet can look once a day whether the
-bug is fixed, and show a badge such as **Fix in review** or **Fixed in v4.2.3**. This is off by default.
+When a defect links to an issue or a pull request in a public GitHub repository, Mocklet can look whether the bug is
+fixed, and show a badge such as **Fix in review** or **Fixed in v4.2.3**. It looks once a day, and less often when nothing
+changes for a long time. This is off by default.
 
 1. On GitHub, [create a fine-grained personal access token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens#creating-a-fine-grained-personal-access-token)
    with access to **Public repositories** and without any permissions. Mocklet only reads public data.
 2. Set `DEFECTS_ENABLED=true`, `DEFECT_UPSTREAM_TRACKING_ENABLED=true` and `GITHUB_API_TOKEN=<your-token>`:
    - **Compose**: in `.env`.
-   - **Helm**: the first two in `extraEnv`, the token in a Secret that `extraEnvFrom` names.
+   - **Helm**: the first two in `extraEnv`, the token under the key `GITHUB_API_TOKEN` in a Secret that `extraEnvFrom` names.
    - **Nomad**: the first two in `env` of the variable file, the token as the item `GITHUB_API_TOKEN` of the Nomad Variable.
-3. Recreate the container. The server needs outbound HTTPS to `api.github.com`.
+3. Recreate the container. In Kubernetes, a changed Secret does not restart the pods: run
+   `kubectl -n mocklet rollout restart deployment/mocklet` after you change the token. The server needs outbound HTTPS to
+   `api.github.com`.
 
 Without a token the server starts, logs a warning and does not ask GitHub. When the token expires, the badges stay as they
-are: watch `mocklet_defect_upstream_auth_failed_total` ([Monitoring](monitoring.md)) and set a new token.
+are: watch `mocklet_defect_upstream_auth_failed_total` ([Monitoring](monitoring.md)), then repeat steps 2 and 3 with a new token.
 
 What the badges mean: [Follow the fix on GitHub](https://docs.mocklet.io/guides/web/defects-create#follow-the-fix-on-github).
 
