@@ -20,7 +20,7 @@ The server image is `mocklet/mocklet` on Docker Hub (mirror: `ghcr.io/mocklet/mo
 | Variable | Compose value or default | Purpose |
 |---|---|---|
 | `MOCKLET_IMAGE` | `mocklet/mocklet` | Repository without tag: `mocklet/mocklet`, the mirror `ghcr.io/mocklet/mocklet`, or your own mirror. |
-| `MOCKLET_VERSION` | `1.9.1` | Release tag, without the `v`. Pin it for repeatable upgrades. |
+| `MOCKLET_VERSION` | `1.10.0` | Release tag, without the `v`. Pin it for repeatable upgrades. |
 | `MOCKLET_DOMAIN` | Required | Public web and API hostname, such as `mocklet.example.com`. |
 | `MOCKLET_MOCK_DOMAIN` | `MOCKLET_DOMAIN` | Suffix for mock hosts, without `*.`. |
 | `APP_PUBLIC_URL` | `https://<domain>` | Public web origin for links and Google sign-in. |
@@ -55,6 +55,8 @@ The server image is `mocklet/mocklet` on Docker Hub (mirror: `ghcr.io/mocklet/mo
 | `DEFECTS_CLOUD_SPAWN_ENABLED` | `true` | Let readers start the mocks of a defect on this server. When off, they start only with the CLI on the machine of the reader. |
 | `DEFECT_INVITATION_TTL` | `168h` | How long an invitation to a defect works. |
 | `DEFECT_MOCK_MAX_TTL` | `24h` | Longest lifetime of a mock started from a defect, from `1m` to `8760h`. |
+| `DEFECT_UPSTREAM_TRACKING_ENABLED` | `false` | Ask GitHub regularly whether the bugs that defects link to are fixed. Needs `DEFECTS_ENABLED` and `GITHUB_API_TOKEN`. See [below](#follow-the-fix-of-a-defect-on-github). |
+| `GITHUB_API_TOKEN` | empty | Secret. GitHub token for these questions, without any permissions. |
 | `GOMEMLIMIT` | Unset | Soft memory limit of the server process, for example `3200MiB`. See [Memory for large recordings](sizing.md#memory-for-large-recordings). |
 | `MODE` | Fixed at `Prod` | Production mode. |
 | `MOCKLET_DISTRIBUTION` | Fixed at `compose` (or `helm` in the Helm chart) | Install method for update checks and telemetry. |
@@ -62,6 +64,27 @@ The server image is `mocklet/mocklet` on Docker Hub (mirror: `ghcr.io/mocklet/mo
 Compose runs `serve --role=all` with automatic migrations. The fixed settings and
 DSN are defined in `docker-compose.yml`. Changing MySQL initialization passwords
 in `.env` alone cannot rotate existing credentials.
+
+### Follow the fix of a defect on GitHub
+
+When a defect links to an issue or a pull request in a public GitHub repository, Mocklet can look whether the bug is
+fixed, and show a badge such as **Fix in review** or **Fixed in v4.2.3**. It looks once a day, and less often when nothing
+changes for a long time. This is off by default.
+
+1. On GitHub, [create a fine-grained personal access token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens#creating-a-fine-grained-personal-access-token)
+   with access to **Public repositories** and without any permissions. Mocklet only reads public data.
+2. Set `DEFECTS_ENABLED=true`, `DEFECT_UPSTREAM_TRACKING_ENABLED=true` and `GITHUB_API_TOKEN=<your-token>`:
+   - **Compose**: in `.env`.
+   - **Helm**: the first two in `extraEnv`, the token under the key `GITHUB_API_TOKEN` in a Secret that `extraEnvFrom` names.
+   - **Nomad**: the first two in `env` of the variable file, the token as the item `GITHUB_API_TOKEN` of the Nomad Variable.
+3. Recreate the container. In Kubernetes, a changed Secret does not restart the pods: run
+   `kubectl -n mocklet rollout restart deployment/mocklet` after you change the token. The server needs outbound HTTPS to
+   `api.github.com`.
+
+Without a token the server starts, logs a warning and does not ask GitHub. When the token expires, the badges stay as they
+are: watch `mocklet_defect_upstream_auth_failed_total` ([Monitoring](monitoring.md)), then repeat steps 2 and 3 with a new token.
+
+What the badges mean: [Follow the fix on GitHub](https://docs.mocklet.io/guides/web/defects-create#follow-the-fix-on-github).
 
 ## Caddy
 
@@ -155,7 +178,7 @@ MCP server (`mcp` service):
 
 | Variable | Compose value or default | Purpose |
 |---|---|---|
-| `MCP_IMAGE`, `MCP_VERSION` | `mocklet/mcp`, `1.24.0` | Image repository without a tag, and its release tag. |
+| `MCP_IMAGE`, `MCP_VERSION` | `mocklet/mcp`, `1.25.0` | Image repository without a tag, and its release tag. |
 | `MCP_PUBLIC_URL` | `https://<domain>/mcp` | Public MCP URL given to AI clients. |
 | `MCP_LISTEN` | Fixed at `:8087` | Listener inside the container. |
 | `MOCKLET_API_URL` | `http://mocklet-api:8080` in Compose, `http://<release>:8080` in Helm, the first Mocklet address in Nomad | Mocklet API, called directly. |
