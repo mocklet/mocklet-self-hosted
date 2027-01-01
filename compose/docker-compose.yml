@@ -33,7 +33,7 @@ services:
 
   mocklet:
     <<: *service
-    image: ${MOCKLET_IMAGE:-mocklet/mocklet}:${MOCKLET_VERSION:-1.9.1}
+    image: ${MOCKLET_IMAGE:-mocklet/mocklet}:${MOCKLET_VERSION:-1.10.0}
     command: ["serve", "--role=all"]
     depends_on:
       mysql:
@@ -90,6 +90,8 @@ services:
       DEFECTS_CLOUD_SPAWN_ENABLED: ${DEFECTS_CLOUD_SPAWN_ENABLED:-}
       DEFECT_INVITATION_TTL: ${DEFECT_INVITATION_TTL:-}
       DEFECT_MOCK_MAX_TTL: ${DEFECT_MOCK_MAX_TTL:-}
+      DEFECT_UPSTREAM_TRACKING_ENABLED: ${DEFECT_UPSTREAM_TRACKING_ENABLED:-}
+      GITHUB_API_TOKEN: ${GITHUB_API_TOKEN:-}
       GOMEMLIMIT: ${GOMEMLIMIT:-}
       MOCKLET_TELEMETRY: ${MOCKLET_TELEMETRY:-}
       MOCKLET_UPDATE_CHECK: ${MOCKLET_UPDATE_CHECK:-}
@@ -141,7 +143,7 @@ services:
   mcp:
     <<: *service
     profiles: [mcp]
-    image: ${MCP_IMAGE:-mocklet/mcp}:${MCP_VERSION:-1.24.0}
+    image: ${MCP_IMAGE:-mocklet/mcp}:${MCP_VERSION:-1.25.0}
     command: ["--transport", "http"]
     depends_on:
       mocklet:

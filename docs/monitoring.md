@@ -78,6 +78,9 @@ scrape_configs:
 | `mocklet_defect_events_total{event}` | Events of defects: `created`, a new state (`draft`, `invited`, `password`, `public`), `recording_downloaded`, `reported` and `hidden_by_admin`. |
 | `mocklet_defect_mocks_total{result}` | Attempts to start a mock of a defect on the server. |
 | `mocklet_defect_unlocks_total{result}` | Attempts to open a defect with its password. |
+| `mocklet_defect_upstream_checks_total{result}` | Questions to GitHub about the fixes of defects: `ok`, or why one failed. |
+| `mocklet_defect_upstream_auth_failed_total` | Times GitHub refused `GITHUB_API_TOKEN`. Alert when it grows: the token expired or was revoked. |
+| `mocklet_defect_upstream_rate_limit_remaining{api}` | Requests that GitHub still allows in this hour. |
 | `harmockery_db_query_duration_seconds{op,table}` | MySQL round-trip time across management, runtime and auth (`op`: `read`, `write`, `prepare`, `begin`, `commit`, `rollback`; `table`: first table named in the statement). |
 
 A `read` lasts until its rows are closed (including result transfer), and parameterized
