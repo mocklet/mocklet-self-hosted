@@ -79,6 +79,7 @@ mysql:
   # Key in mysql.existingSecret containing the password.
   existingSecretKey: mysqlPassword
   # Extra DSN query parameters appended after parseTime=true (e.g. "tls=true").
+  # "interpolateParams=false" goes back to prepared statements on the server.
   extraParams: ""
 
 # Optional external Redis instance.

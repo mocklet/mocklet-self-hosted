@@ -21,7 +21,7 @@ variable "datacenters" {
 
 variable "image" {
   type    = string
-  default = "mocklet/mocklet:1.10.1"
+  default = "mocklet/mocklet:1.11.0"
 }
 
 variable "domain" {
@@ -84,7 +84,7 @@ variable "mysql_user" {
 variable "mysql_params" {
   type        = string
   default     = "parseTime=true"
-  description = "DSN parameters, for example parseTime=true&tls=true."
+  description = "DSN parameters, for example parseTime=true&tls=true. Keep parseTime=true. Add &interpolateParams=false to go back to prepared statements on the server."
 }
 
 variable "redis_addr" {

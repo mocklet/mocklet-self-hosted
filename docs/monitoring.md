@@ -83,9 +83,11 @@ scrape_configs:
 | `mocklet_defect_upstream_rate_limit_remaining{api}` | Requests that GitHub still allows in this hour. |
 | `harmockery_db_query_duration_seconds{op,table}` | MySQL round-trip time across management, runtime and auth (`op`: `read`, `write`, `prepare`, `begin`, `commit`, `rollback`; `table`: first table named in the statement). |
 
-A `read` lasts until its rows are closed (including result transfer), and parameterized
-statements run as `prepare` followed by `read` or `write`. For example, mean MySQL write
-duration per table over 5 minutes:
+A `read` lasts until its rows are closed (including result transfer). Since 1.11.0 a statement
+with parameters takes one round trip, so `prepare` stays near zero: only a value too large for one
+packet still uses it. With `interpolateParams=false` in the connection string every such statement
+runs as `prepare` followed by `read` or `write`, as in earlier versions. For example, mean MySQL
+write duration per table over 5 minutes:
 
 ```promql
 sum by (table) (rate(harmockery_db_query_duration_seconds_sum{op="write"}[5m]))

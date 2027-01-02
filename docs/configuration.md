@@ -20,7 +20,7 @@ The server image is `mocklet/mocklet` on Docker Hub (mirror: `ghcr.io/mocklet/mo
 | Variable | Compose value or default | Purpose |
 |---|---|---|
 | `MOCKLET_IMAGE` | `mocklet/mocklet` | Repository without tag: `mocklet/mocklet`, the mirror `ghcr.io/mocklet/mocklet`, or your own mirror. |
-| `MOCKLET_VERSION` | `1.10.1` | Release tag, without the `v`. Pin it for repeatable upgrades. |
+| `MOCKLET_VERSION` | `1.11.0` | Release tag, without the `v`. Pin it for repeatable upgrades. |
 | `MOCKLET_DOMAIN` | Required | Public web and API hostname, such as `mocklet.example.com`. |
 | `MOCKLET_MOCK_DOMAIN` | `MOCKLET_DOMAIN` | Suffix for mock hosts, without `*.`. |
 | `APP_PUBLIC_URL` | `https://<domain>` | Public web origin for links and Google sign-in. |
@@ -31,7 +31,7 @@ The server image is `mocklet/mocklet` on Docker Hub (mirror: `ghcr.io/mocklet/mo
 | `MYSQL_ROOT_PASSWORD` | Generated | Initializes MySQL root access. |
 | `MYSQL_DATABASE`, `MYSQL_USER` | Fixed at `mocklet` | Database and application account created at first start. |
 | `MYSQL_PASSWORD` | Generated | Initializes the `mocklet` database user. |
-| `MYSQL_DSN` | Built by Compose | Required connection string, `mocklet:<password>@tcp(mysql:3306)/mocklet?parseTime=true`. |
+| `MYSQL_DSN` | Built by Compose | Required connection string, `mocklet:<password>@tcp(mysql:3306)/mocklet?parseTime=true`. Keep `parseTime=true`. Add `&interpolateParams=false` if a proxy in front of MySQL cannot handle statements with the values inside. |
 | `JWT_SECRET` | Generated, required | Signs login tokens. Replacing it invalidates existing tokens. |
 | `MOCKLET_SECRET_KEY` | Generated | Encrypts credentials saved in Administration. Use 32 random bytes in base64 (`openssl rand -base64 32`). |
 | `MOCKLET_REDIS` | `off` | Set `on` to share sequence and OAuth state via [Redis](compose.md#optional-redis). |
