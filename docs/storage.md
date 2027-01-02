@@ -11,7 +11,7 @@ Set `HAR_STORAGE` to `filesystem`, `s3` or `none`:
 |---|---|---|
 | `filesystem` | Single replica on a VM, Nomad host volume or Kubernetes `ReadWriteOnce` PVC (or multiple Kubernetes replicas on a `ReadWriteMany` PVC). | Stores files in `$MOCKLET_DATA_DIR/har` (`/data/har` by default). Must be backed up with MySQL. |
 | `s3` | Multiple replicas (with Redis), or single replicas that prefer object storage over local volumes. | Works with AWS S3 and any S3-compatible service. |
-| `none` | Installations that do not need template HAR upload/download endpoints. | Template HAR create, upload and download endpoints are disabled. |
+| `none` | Installations that do not need stored recordings. | These answer `503 service_unavailable`: creating a template, uploading a revision, changing an entry, downloading the HAR, starting a browser replay, the recording of a defect step, and making a contract from a template. |
 
 When `HAR_STORAGE` is unset, Mocklet selects a backend automatically:
 

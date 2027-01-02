@@ -20,7 +20,8 @@ tags, so any proxy that reads the catalog can route to it.
 
 - Nomad 1.7 or later with the Docker driver on the clients. The files are tested
   in CI with `nomad agent -dev`.
-- MySQL 8.4: your own server, or `mysql.nomad.hcl` for evaluation.
+- MySQL 8.4: your own server with `max_allowed_packet` of at least 64 MiB, the default, or
+  `mysql.nomad.hcl` for evaluation.
 - DNS for `mocklet.example.com` and `*.mocklet.example.com` pointing at the ingress,
   and a certificate covering both names (the Traefik example obtains one).
 - For more than one Mocklet allocation: Redis and S3-compatible storage for HAR files.

@@ -61,6 +61,14 @@ Set `mysql.host`, `mysql.port`, `mysql.database`, `mysql.user` and `mysql.existi
 `tls=true`, depending on the CA configuration of your managed instance). Use a
 single-primary MySQL instance so `leaderElection: true` (`GET_LOCK`) works reliably.
 
+Mocklet takes the limit for one packet from the server. The default of MySQL 8.4, 64 MiB, is
+enough. Check a managed instance with `SELECT @@global.max_allowed_packet`, which answers in
+bytes, and raise a value below `67108864`.
+
+Since 1.11.0 the MySQL driver puts parameters into the statement itself, which halves the round
+trips. If a proxy in front of MySQL cannot handle this, add `interpolateParams=false` to
+`mysql.extraParams` (for example `tls=true&interpolateParams=false`).
+
 ## Managed Redis (multi-replica only)
 
 A single replica (`replicaCount: 1`) does not need Redis (`redis.enabled: false`). When

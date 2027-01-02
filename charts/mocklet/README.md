@@ -12,7 +12,7 @@ The chart is published as an OCI artifact with each release; its version and `ap
 
 ```sh
 helm install mocklet oci://registry.gitlab.com/keystr0ke/mocklet-self-hosted/charts/mocklet \
-  --version 1.10.1 \
+  --version 1.11.0 \
   --namespace mocklet --create-namespace \
   --timeout 15m \
   -f my-values.yaml
@@ -228,7 +228,8 @@ curl -fsS https://mocklet.example.com/api/v1/auth/setup/status
 ## Upgrade
 
 1. Back up MySQL, HAR storage and your secrets first (see [Backups](#backups)).
-2. Check the release notes and update `image.tag` (or chart version) in `my-values.yaml`.
+2. Read the release notes and take the new version of the chart. If `my-values.yaml` sets
+   `image.tag`, change it too: it takes precedence over the version of the chart.
 3. Run `helm upgrade`:
 
 ```sh
@@ -435,7 +436,7 @@ dump and HAR backup, and deploy the previous release tag.
 | `mysql.password` | string | `""` | MySQL password (required unless `existingSecret` or `mysql.existingSecret` is set). |
 | `mysql.existingSecret` | string | `""` | Separate pre-existing Secret for MySQL password (overrides `existingSecret` for MySQL). |
 | `mysql.existingSecretKey` | string | `"mysqlPassword"` | Key name in `mysql.existingSecret`. |
-| `mysql.extraParams` | string | `""` | Extra DSN query parameters appended after `parseTime=true` (for example `tls=true`). |
+| `mysql.extraParams` | string | `""` | Extra DSN query parameters appended after `parseTime=true` (for example `tls=true`). `interpolateParams=false` goes back to prepared statements on the server. |
 | `redis.enabled` | bool | `false` | Enable external Redis (`MOCKLET_REDIS=on`; required for `replicaCount > 1`). |
 | `redis.addr` | string | `""` | Redis `host:port` (required when `redis.enabled` is `true`). |
 | `persistence.enabled` | bool | `true` | Mount a PVC at `/data` (`MOCKLET_DATA_DIR`). |
